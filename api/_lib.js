@@ -2,9 +2,15 @@
 // 파일 이름이 _ 로 시작하므로 Vercel 이 주소(API)로 공개하지 않습니다.
 const crypto = require("crypto");
 
+// Vercel 에서 Upstash 를 연결할 때 정한 접두어(KV, STORAGE 등)와 상관없이 찾습니다.
 function storeConfig() {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  const env = process.env;
+  let url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL;
+  let token = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) {
+    const k = Object.keys(env).find((n) => /_REST_API_URL$/.test(n) && env[n.replace(/_URL$/, "_TOKEN")]);
+    if (k) { url = env[k]; token = env[k.replace(/_URL$/, "_TOKEN")]; }
+  }
   if (!url || !token) return null;
   return { url: url.replace(/\/$/, ""), token };
 }
