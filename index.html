@@ -1,0 +1,3693 @@
+<meta charset="utf-8">
+<title>행사 안내 전광판</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="theme-color" content="#090B10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+
+<style>
+  :root {
+    --canvas: #090B10;
+    --ink: #FFFFFF;
+    --ink-dim: rgba(255, 255, 255, .72);
+    --ink-faint: rgba(255, 255, 255, .48);
+    --line: rgba(255, 255, 255, .16);
+    --panel: rgba(14, 17, 24, .72);
+
+    --urgent: #F0432E;
+    --important: #F5A623;
+    --normal: #4C86F7;
+
+    --dur: 10s;
+
+    --font-display: "Black Han Sans", "IBM Plex Sans KR", system-ui, sans-serif;
+    --font-sans: "IBM Plex Sans KR", system-ui, -apple-system, "Malgun Gothic", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* 입력 필드에서는 선택·확대 허용 */
+  input, textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  .stage {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 100vh;
+    height: 100svh;   /* 삼성 인터넷/모바일: 툴바 영역 제외한 실제 화면 높이 */
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--canvas);
+    isolation: isolate;
+    touch-action: none;
+  }
+  .stage.idle { cursor: none; }
+
+  /* ---------- slides ---------- */
+  .slides {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .slide {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+    transition: opacity .9s ease;
+    will-change: opacity;
+  }
+  .slide.is-active { opacity: 1; pointer-events: auto; }
+  @media (prefers-reduced-motion: reduce) {
+    .slide { transition-duration: .22s; }
+  }
+
+  /* 사진을 화면에 다 담을 때(contain) 생기는 여백은 사진의 평균색으로 메운다
+     (JS 의 tintSlide 가 .slide 에 배경색 지정).
+     예전에는 같은 사진을 1.2배로 깔고 blur 로 감춰 여백을 메웠는데, blur 을 무시하는
+     엔진(구형 삼성 인터넷·저사양 기기)에서 그 확대본이 그대로 드러나 배경이미지가
+     두 장 겹쳐 보였다. 그래서 사진 레이어는 .slide-art 하나만 둔다. */
+
+  .slide-art {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    transform: scale(1.001);
+    will-change: transform;
+  }
+  .slide-art::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1.5px);
+    background-size: 24px 24px;
+    mix-blend-mode: overlay;
+    opacity: .5;
+  }
+  .slide-art::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: transparent;   /* 게시글 뒤 어두운 그라디언트 제거 — 사진이 그대로 보이게 */
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .slide.is-active .slide-art { animation: kenburns var(--dur, 10s) linear both; }
+    @keyframes kenburns {
+      from { transform: scale(1.001); }
+      to   { transform: scale(1.05); }
+    }
+    .slide.is-active .slide-body { animation: bodyIn .8s .12s cubic-bezier(.2, .7, .2, 1) both; }
+    @keyframes bodyIn {
+      from { opacity: 0; transform: translateY(22px); }
+      to   { opacity: 1; transform: none; }
+    }
+  }
+
+  .slide-watermark {
+    position: absolute;
+    top: -.08em;
+    right: .04em;
+    font-family: var(--font-display);
+    font-size: clamp(7rem, 27vw, 24rem);
+    line-height: .8;
+    letter-spacing: -.03em;
+    color: rgba(255, 255, 255, .12);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .slide-body {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(.7rem, 1.6vw, 1.35rem);
+    padding: clamp(1.6rem, 6vw, 4.6rem);
+    padding-bottom: clamp(5.6rem, 14vh, 9.5rem);
+    max-width: min(1150px, 94vw);
+  }
+
+  .slide-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+
+  .chip {
+    font-size: clamp(.72rem, 1.4vw, .98rem);
+    font-weight: 500;
+    padding: .32em .95em;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .16);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  .tier {
+    display: inline-flex;
+    align-items: center;
+    gap: .45em;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: clamp(.7rem, 1.35vw, .95rem);
+    letter-spacing: .06em;
+    padding: .34em .95em;
+    border-radius: 999px;
+    color: #fff;
+  }
+  .tier .ico { font-size: .95em; }
+  .tier.urgent { background: var(--urgent); }
+  .tier.important { background: var(--important); color: #2a1c02; }
+  .tier.normal { background: var(--normal); }
+
+  .slide-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(2.1rem, 7.6vw, 5.6rem);
+    line-height: 1.08;
+    letter-spacing: -.005em;
+    text-shadow: 0 2px 30px rgba(0, 0, 0, .45);
+    text-wrap: balance;
+  }
+
+  .slide-when {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .55rem 1.15rem;
+    font-size: clamp(.95rem, 2vw, 1.4rem);
+    color: var(--ink-dim);
+  }
+  .slide-dday {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    color: #fff;
+    background: rgba(255, 255, 255, .15);
+    padding: .12em .6em;
+    border-radius: 7px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- progress bar ---------- */
+  .progress {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: rgba(255, 255, 255, .12);
+    z-index: 20;
+  }
+  .progress > span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: #fff;
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: clamp(.85rem, 2.6vw, 1.5rem) clamp(1.3rem, 4vw, 2.6rem);
+    font-size: clamp(.82rem, 1.6vw, 1.08rem);
+    z-index: 15;
+    background: rgba(9, 11, 16, .5);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { font-weight: 600; letter-spacing: .01em; }
+  .brand .btag { color: var(--ink-faint); font-weight: 400; margin-left: .55em; }
+  .now { display: flex; align-items: baseline; gap: clamp(.6rem, 1.7vw, 1.15rem); }
+  .date {
+    font-family: var(--font-mono);
+    color: var(--ink-dim);
+    letter-spacing: .03em;
+  }
+  .clock {
+    font-family: var(--font-mono);
+    color: #fff;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .04em;
+  }
+
+  /* ---------- 미세먼지 칩 (상단바) ---------- */
+  .airwrap { display: flex; align-items: center; gap: .45em; }
+  .airchip {
+    display: inline-flex;
+    align-items: center;
+    gap: .4em;
+    padding: .2em .68em;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, .07);
+    font-size: .92em;
+    line-height: 1.6;
+    white-space: nowrap;
+  }
+  .airchip .adot { width: .6em; height: .6em; border-radius: 50%; background: var(--normal); flex: none; }
+  .airchip .alab { color: var(--ink-dim); }
+  .airchip .aval {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    font-weight: 500;
+  }
+  .airchip .agrade { color: #fff; }
+
+  /* ---------- 급식 슬라이드 ---------- */
+  .meal-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35em .85em;
+    max-width: 30ch;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: clamp(1.15rem, 3.1vw, 2.35rem);
+    line-height: 1.45;
+    color: #fff;
+    text-shadow: 0 2px 18px rgba(0, 0, 0, .55);
+  }
+  .meal-list li { display: inline-block; }
+  /* 구분점은 앞 항목에 붙여 둔다 — 줄바꿈될 때 점이 줄 앞으로 내려오지 않게 */
+  .meal-list li:not(:last-child)::after {
+    content: "·";
+    color: var(--ink-faint);
+    margin-left: .5em;
+    font-weight: 400;
+  }
+  .meal-kcal { font-family: var(--font-mono); color: var(--ink-dim); }
+
+  /* ---------- chrome (arrows + dots) ---------- */
+  .chrome {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: clamp(3.9rem, 9.5vh, 5.4rem);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.15rem;
+    z-index: 16;
+    transition: opacity .35s ease;
+  }
+  .arrow {
+    width: clamp(2.4rem, 5vw, 3rem);
+    height: clamp(2.4rem, 5vw, 3rem);
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    transition: border-color .2s, background .2s;
+  }
+  .arrow:hover { border-color: rgba(255, 255, 255, .45); background: rgba(30, 34, 44, .8); }
+
+  .dots { display: flex; gap: .55rem; }
+  .dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .32);
+    cursor: pointer;
+    transition: transform .2s, background .2s;
+  }
+  .dot.on { background: #fff; transform: scale(1.4); }
+
+  /* ---------- signage footer + ticker ---------- */
+  .footer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: clamp(.8rem, 2.5vw, 1.6rem);
+    height: clamp(2.8rem, 6.8vh, 3.8rem);
+    padding: 0 clamp(1.3rem, 4vw, 2.6rem);
+    background: rgba(9, 11, 16, .64);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    border-top: 1px solid var(--line);
+    font-size: clamp(.78rem, 1.5vw, 1rem);
+    z-index: 15;
+    overflow: hidden;
+  }
+  .foot-next {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: .5em;
+    max-width: 40vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ink-dim);
+  }
+  .foot-next .k {
+    font-family: var(--font-mono);
+    font-size: .8em;
+    letter-spacing: .1em;
+    color: var(--ink-faint);
+  }
+  .foot-next b { color: #fff; font-weight: 600; }
+  .foot-div { flex: none; width: 1px; height: 1.5em; background: var(--line); }
+
+  .ticker {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+  }
+  .ticker-track {
+    display: inline-flex;
+    align-items: center;
+    gap: 2.8rem;
+    white-space: nowrap;
+    will-change: transform;
+    animation: marquee var(--marq, 40s) linear infinite;
+  }
+  .stage.paused .ticker-track { animation-play-state: paused; }
+  .tick { display: inline-flex; align-items: center; gap: .55em; color: var(--ink-dim); }
+  .tick .sq { width: .5em; height: .5em; border-radius: 2px; flex: none; }
+  .tick .dday {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  @keyframes marquee { to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .ticker-track { animation: none; }
+  }
+
+  .counter {
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: clamp(.78rem, 1.5vw, 1rem);
+    letter-spacing: .12em;
+    color: var(--ink-dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- toolbar ---------- */
+  .toolbar {
+    position: absolute;
+    left: clamp(1.3rem, 4vw, 2.6rem);
+    bottom: clamp(3.9rem, 9.5vh, 5.4rem);
+    display: flex;
+    gap: .5rem;
+    z-index: 16;
+    transition: opacity .35s ease;
+  }
+  .tbtn {
+    display: inline-flex;
+    align-items: center;
+    gap: .5em;
+    font-family: var(--font-mono);
+    font-size: .74rem;
+    letter-spacing: .03em;
+    color: var(--ink-dim);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: .55em 1.05em;
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    transition: color .2s, border-color .2s;
+  }
+  .tbtn:hover { color: #fff; border-color: rgba(255, 255, 255, .4); }
+  .tbtn[aria-pressed="true"] { color: #fff; border-color: rgba(255, 255, 255, .55); background: rgba(40, 46, 58, .8); }
+  .tbtn .ico { font-size: .95em; }
+
+  /* ---------- badges ---------- */
+  .pausebadge, .exithint {
+    position: absolute;
+    left: 50%;
+    top: 7%;
+    transform: translateX(-50%);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: .55em 1.2em;
+    font-family: var(--font-mono);
+    font-size: .8rem;
+    color: var(--ink-dim);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .3s ease;
+    z-index: 18;
+  }
+  .pausebadge b, .exithint b { color: #fff; }
+  .stage.paused .pausebadge { opacity: 1; }
+  .stage.display:not(.idle) .exithint { opacity: 1; }
+
+  .stage.idle .chrome,
+  .stage.idle .toolbar,
+  .stage.display .chrome,
+  .stage.display .toolbar { opacity: 0; pointer-events: none; }
+
+  /* ---------- empty state ---------- */
+  .empty {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: .4rem;
+    text-align: center;
+    padding: 2rem;
+  }
+  /* display:grid 가 [hidden] 기본 규칙을 이기므로 명시적으로 숨긴다 */
+  .empty[hidden] { display: none; }
+  .empty-mark { font-size: 3.5rem; }
+  .empty-title { margin: .3rem 0 0; font-family: var(--font-display); font-size: clamp(1.4rem, 4vw, 2.2rem); }
+  .empty-sub { margin: 0; color: var(--ink-faint); }
+
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .stage.idle :focus-visible { outline: none; }
+  /* :focus-visible 미지원(구형 삼성 인터넷)에서는 :focus 로 대체 */
+  .no-focusvisible button:focus,
+  .no-focusvisible input:focus,
+  .no-focusvisible select:focus,
+  .no-focusvisible textarea:focus { outline: 2px solid #fff; outline-offset: 3px; }
+
+  /* ---------- 입력(관리자) 화면 ---------- */
+  .admin-backdrop {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: rgba(6, 8, 12, .62);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    z-index: 39;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .3s ease;
+  }
+  .admin-backdrop.open { opacity: 1; pointer-events: auto; }
+
+  .admin {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(560px, 100vw);
+    display: flex;
+    flex-direction: column;
+    background: #0d1017;
+    border-left: 1px solid var(--line);
+    box-shadow: -30px 0 60px -30px rgba(0, 0, 0, .7);
+    transform: translateX(101%);
+    transition: transform .35s ease;
+    z-index: 40;
+  }
+  .admin.open { transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .admin { transition: none; }
+    .admin-backdrop { transition: none; }
+  }
+
+  .admin-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.2rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .admin-head h2 { margin: 0; font-family: var(--font-display); font-size: 1.15rem; font-weight: 400; }
+  .admin-close { background: none; border: 0; color: var(--ink-dim); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+
+  .admin-body {
+    position: relative;
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.1rem 1.2rem 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.3rem;
+  }
+  #adminForm { display: flex; flex-direction: column; gap: .8rem; }
+
+  .admin-gate {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 3;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .9rem;
+    padding: 2rem;
+    text-align: center;
+    background: #0d1017;
+  }
+  .admin.locked .admin-gate { display: flex; }
+  .gate-ico { font-size: 2.4rem; }
+  .gate-title { font-family: var(--font-display); font-size: 1.2rem; }
+  .admin-gate input {
+    width: min(260px, 82%);
+    text-align: center;
+    background: #151a22;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    color: #fff;
+    padding: .6em .7em;
+    font: inherit;
+    letter-spacing: .12em;
+  }
+  .gate-err { min-height: 1em; font-size: .8rem; color: var(--urgent); }
+  .gate-tip { font-size: .72rem; color: var(--ink-faint); max-width: 300px; line-height: 1.6; }
+  .gate-tip a { color: #7dd3fc; }
+  /* 회원가입 · 로그인 */
+  .admin-gate { overflow-y: auto; justify-content: flex-start; }
+  .auth-box { width: min(330px, 100%); margin: auto 0; display: flex; flex-direction: column; align-items: stretch; gap: .7rem; }
+  .auth-box .gate-ico, .auth-box .gate-title { text-align: center; }
+  .auth-status { margin: 0; font-size: .8rem; line-height: 1.5; color: #fde68a; text-align: center; min-height: 1em; }
+  .auth-status.ok { color: var(--ink-dim); }
+  .auth-tabs { display: flex; gap: .4rem; background: #151a22; border: 1px solid var(--line); border-radius: 9px; padding: .25rem; }
+  .auth-tabs button { flex: 1; background: none; border: 0; border-radius: 6px; color: var(--ink-dim); font: inherit; font-size: .9rem; padding: .55em; cursor: pointer; }
+  .auth-tabs button.on { background: var(--normal); color: #fff; font-weight: 600; }
+  .auth-form { display: flex; flex-direction: column; gap: .35rem; text-align: left; }
+  .auth-form[hidden] { display: none; }
+  .auth-form label { font-size: .78rem; color: var(--ink-dim); margin-top: .25rem; }
+  .admin-gate .auth-form input { width: 100%; text-align: left; letter-spacing: normal; box-sizing: border-box; }
+  .auth-form .btn { margin-top: .6rem; padding: .7em; font-size: .95rem; }
+  .acct-line { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin: 0; font-size: .9rem; }
+  .acct-line b { color: #fff; }
+  .acct-role { font-size: .72rem; color: var(--ink-faint); margin-left: .3em; }
+  .pw-change summary { cursor: pointer; font-size: .8rem; color: var(--ink-dim); }
+  .pw-change .fld { margin-top: .5rem; }
+  .fld input[type="password"] { background: #151a22; border: 1px solid var(--line); border-radius: 7px; color: #fff; padding: .55em .7em; font: inherit; font-size: .86rem; }
+  .member-list { display: flex; flex-direction: column; gap: .45rem; margin-top: .3rem; }
+
+  .fld { display: flex; flex-direction: column; gap: .32rem; }
+  .fld > label { font-size: .76rem; font-weight: 500; color: var(--ink-dim); }
+  .fld input[type="text"],
+  .fld input[type="number"],
+  .fld input[type="datetime-local"],
+  .fld input[type="file"],
+  .fld textarea,
+  .fld select {
+    background: #151a22;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    color: #fff;
+    padding: .55em .7em;
+    font: inherit;
+    font-size: .86rem;
+  }
+  .fld textarea {
+    resize: vertical;
+    min-height: 3em;
+    line-height: 1.45;
+  }
+  .fld input[type="file"] { padding: .45em .5em; color: var(--ink-dim); }
+  .fld .sub-hint { font-size: .72rem; color: var(--ink-faint); }
+  .fld-row { display: grid; grid-template-columns: 1fr 1fr; grid-gap: .7rem; gap: .7rem; }
+  .fld-check { flex-direction: row; align-items: center; gap: .5rem; }
+  .fld-check input { width: 16px; height: 16px; accent-color: var(--normal); }
+  .fld-check label { font-size: .82rem; color: #fff; }
+
+  .swatches { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .15rem; }
+  .swatch { width: 42px; height: 28px; border-radius: 6px; border: 2px solid transparent; padding: 0; cursor: pointer; }
+  .swatch.sel { border-color: #fff; }
+  .thumb { height: 92px; margin-top: .4rem; border-radius: 8px; border: 1px solid var(--line); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; padding: .6rem; text-align: center; overflow: hidden; }
+  .thumb-text { font-family: var(--font-display); font-size: 1.05rem; font-weight: 500; line-height: 1.25; pointer-events: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: keep-all; }
+
+  .color-picker-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .2rem; }
+  .text-swatches { margin-top: 0; }
+  .text-swatches .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .25); position: relative; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  .text-swatches .swatch.sel { border-color: #fff; box-shadow: 0 0 0 2px var(--normal), 0 2px 8px rgba(0,0,0,.5); transform: scale(1.1); }
+  .text-swatches .swatch.no-color { background: linear-gradient(135deg, transparent 44%, #ef4444 44%, #ef4444 56%, transparent 56%), #27272a !important; }
+  .custom-color-wrap { display: flex; align-items: center; gap: .4rem; }
+  .custom-color-wrap input[type="color"] { width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent; cursor: pointer; vertical-align: middle; }
+  .text-color-reset { font-size: .75rem; padding: .35em .75em; }
+
+  .admin-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .btn {
+    font: inherit;
+    font-size: .82rem;
+    font-weight: 600;
+    border-radius: 999px;
+    padding: .55em 1.15em;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background: #151a22;
+    color: #fff;
+  }
+  .btn.primary { background: var(--normal); border-color: var(--normal); }
+  .btn.ghost { background: none; color: var(--ink-dim); }
+  .btn.danger { background: rgba(220, 38, 38, .15); border-color: rgba(239, 68, 68, .5); color: #fca5a5; }
+  .btn.danger:hover { background: rgba(220, 38, 38, .28); border-color: #ef4444; color: #fff; }
+
+  .admin-list { display: flex; flex-direction: column; gap: .5rem; }
+  .admin-list h3 {
+    margin: 0 0 .1rem;
+    font-size: .72rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+  .arow {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    padding: .5rem .55rem;
+    background: #12161e;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .arow .bar { width: 4px; align-self: stretch; border-radius: 2px; flex: none; }
+  .arow .at { flex: 1; min-width: 0; }
+  .arow .at b { display: block; font-weight: 500; font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .arow .at span { font-size: .73rem; color: var(--ink-faint); }
+  .arow button { background: none; border: 0; color: var(--ink-dim); cursor: pointer; font-size: .78rem; padding: .25rem .4rem; white-space: nowrap; }
+  .arow button:hover { color: #fff; }
+  .arow button.danger { color: var(--urgent); font-weight: 600; }
+
+  .setbox {
+    display: flex;
+    flex-direction: column;
+    gap: .7rem;
+    padding-bottom: 1.2rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .setbox-h {
+    margin: 0;
+    font-size: .82rem;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: var(--ink-dim);
+  }
+
+  .admin-msg { margin: .2rem 0 0; min-height: 1.1em; font-size: .8rem; color: var(--normal); }
+  .sync-msg { margin: .1rem 0 0; min-height: 1em; font-size: .74rem; color: var(--ink-faint); }
+
+  .hint { font-size: .76rem; color: var(--ink-faint); line-height: 1.55; margin: 0; }
+
+  /* ============ 모바일 · 태블릿 · 삼성 인터넷 · 하이브리드 앱 최적화 ============ */
+
+  /* 노치/홈 인디케이터 등 안전영역 */
+  .topbar { padding-top: calc(clamp(.85rem, 2.6vw, 1.5rem) + env(safe-area-inset-top, 0px)); }
+  .footer {
+    height: auto;
+    min-height: clamp(2.8rem, 6.8vh, 3.8rem);
+    padding-bottom: calc(0px + env(safe-area-inset-bottom, 0px));
+  }
+  .chrome  { bottom: calc(clamp(3.9rem, 9.5vh, 5.4rem) + env(safe-area-inset-bottom, 0px)); }
+  .toolbar { bottom: calc(clamp(3.9rem, 9.5vh, 5.4rem) + env(safe-area-inset-bottom, 0px)); }
+  .counter { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+  /* 관리자 패널은 세로 스크롤 허용 (stage 는 touch-action:none) */
+  .admin, .admin-body { touch-action: pan-y; }
+
+  /* 터치 기기: 조작 요소 키우기 */
+  @media (pointer: coarse) {
+    .arrow {
+      width: clamp(2.9rem, 8vw, 3.4rem);
+      height: clamp(2.9rem, 8vw, 3.4rem);
+      font-size: 1.6rem;
+    }
+    .dots { gap: .7rem; }
+    .dot { width: 12px; height: 12px; }
+    .dot.on { transform: scale(1.3); }
+    .tbtn { padding: .7em 1.15em; font-size: .8rem; }
+    .btn { padding: .7em 1.25em; }
+    .arow button { padding: .5rem .7rem; }
+    .admin-close { font-size: 1.9rem; padding: .2rem .4rem; }
+  }
+
+  /* 좁은 화면(폰): 2열 입력 → 1열, iOS/삼성 자동 확대 방지(16px) */
+  @media (max-width: 560px) {
+    .fld-row { grid-template-columns: 1fr; }
+    .fld input[type="text"],
+    .fld input[type="number"],
+    .fld input[type="datetime-local"],
+    .fld textarea,
+    .fld select,
+    .admin-gate input { font-size: 16px; }
+    .toc, .setbox { gap: .9rem; }
+    .slide-body { padding-bottom: clamp(5rem, 20vh, 8rem); }
+    .footer { gap: .7rem; font-size: .82rem; }
+    .foot-next { max-width: 46vw; }
+    .brand, .now { white-space: nowrap; }
+    .airchip .alab { display: none; }
+    .meal-list { max-width: 100%; }
+    .date { display: none; }        /* 좁은 화면에서는 시계만 */
+  }
+
+  /* 폰·소형 태블릿(820px 이하): 화살표는 숨기고(스와이프로 이동) 점만 남기고,
+     버튼 줄은 그 위로 → 좌측 버튼과 중앙 화살표가 겹치지 않음 */
+  @media (max-width: 820px) {
+    .arrow { display: none; }
+    .chrome { bottom: calc(4.1rem + env(safe-area-inset-bottom, 0px)); }
+    .toolbar {
+      left: 0;
+      right: 0;
+      justify-content: center;
+      flex-wrap: wrap;
+      bottom: calc(6.6rem + env(safe-area-inset-bottom, 0px));
+    }
+    /* 버튼 줄(6.6rem)+버튼 높이(약 2rem) 위로 본문이 끝나야 D-day 칩과 겹치지 않음 */
+    .slide-body { padding-bottom: calc(9.2rem + env(safe-area-inset-bottom, 0px)); }
+  }
+
+  /* 가로 폭이 아주 좁을 때 워터마크가 본문을 가리지 않도록 */
+  @media (max-width: 400px) {
+    .slide-watermark { font-size: 42vw; opacity: .09; }
+  }
+
+  /* 세로(포트레이트) 태블릿·폰: 제목 조금 키우고 여백 확보 */
+  @media (orientation: portrait) {
+    .slide-title { font-size: clamp(1.9rem, 6.5vw, 4.2rem); }
+    .slide-body { max-width: 100%; }
+  }
+
+  /* ▶ 모바일·태블릿(가로·세로 모두): 배경 이미지를 잘라내지 않고 전체가 화면에
+     보이도록 자동으로 맞춤(contain). 남는 여백은 사진 평균색으로 채움.
+     - 터치 기기(pointer: coarse)는 방향과 무관하게 적용 → 태블릿 가로모드 포함
+     - 작은 화면 / 세로 화면도 포함 */
+  @media (max-width: 1400px), (pointer: coarse), (orientation: portrait) {
+    .slide-art {
+      background-size: contain;
+      background-position: center 42%;
+    }
+    .slide.is-active .slide-art {
+      animation: none !important;
+      transform: none !important;
+    }
+  }
+
+  /* 큰 화면(사이니지 TV·데스크톱): 사진 비율이 화면과 크게 다르면 JS 가 .fit-contain 부여 */
+  .slide.fit-contain .slide-art {
+    background-size: contain;
+    background-position: center 42%;
+  }
+  .slide.fit-contain.is-active .slide-art {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  /* ============ flex 의 gap 미지원(Chromium < 84, 삼성 인터넷 13 이하) ============
+     JS 가 실제로 gap 동작 여부를 측정해 html.no-flexgap 을 붙인다 → 자식 마진으로 간격 복구 */
+  .no-flexgap .topbar > * + *,
+  .no-flexgap .chrome > * + *,
+  .no-flexgap .toolbar > * + *,
+  .no-flexgap .admin-actions > * + *,
+  .no-flexgap .slide-meta > * + *,
+  .no-flexgap .now > * + *,
+  .no-flexgap .fld-check > * + *,
+  .no-flexgap .dots > * + * { margin-left: .5rem; }
+
+  .no-flexgap .footer > * + * { margin-left: 1rem; }
+  .no-flexgap .tier > * + *,
+  .no-flexgap .tbtn > * + *,
+  .no-flexgap .foot-next > * + *,
+  .no-flexgap .arow > * + *,
+  .no-flexgap .admin-head > * + * { margin-left: .5em; }
+  .no-flexgap .swatches > * { margin: 0 .5rem .5rem 0; }
+  .no-flexgap .color-picker-row > * { margin-right: .6rem; margin-bottom: .4rem; }
+  .no-flexgap .custom-color-wrap > * { margin-right: .4rem; }
+  .no-flexgap .ticker-track > .tick { margin-right: 2.8rem; }
+  .no-flexgap .tick > * + * { margin-left: .55em; }
+
+  .no-flexgap .slide-body > * + * { margin-top: 1rem; }
+  .no-flexgap .slide-when > * { margin-right: 1.15rem; }
+  .no-flexgap #adminForm > * + *,
+  .no-flexgap .admin-body > * + *,
+  .no-flexgap .setbox > * + *,
+  .no-flexgap .admin-list > * + * { margin-top: .8rem; }
+  .no-flexgap .fld > * + * { margin-top: .32rem; }
+  .no-flexgap .admin-gate > * + * { margin-top: .9rem; }
+
+  /* ============ 구형 삼성 인터넷/삼성 브라우저 (Chromium < 79): ============
+     clamp() / min() / max() 미지원 → 선언 자체가 무시됨. 고정값으로 폴백.
+     또한 저사양 기기 최적화: 흐린 배경 blur 제거(단색 레터박스), 켄번즈/전환 최소화. */
+  @supports not (width: min(1px, 1px)) {
+    html, body { height: 100%; }
+    .stage { height: 100%; }
+
+    .topbar { padding: 1rem 1.5rem; font-size: 1rem; }
+    .brand { font-size: 1.05rem; }
+    .now { font-size: .95rem; }
+
+    .slide-body { padding: 1.8rem; padding-bottom: 5.2rem; max-width: 100%; }
+    .slide-title { font-size: 2.3rem; }
+    .slide-meta .chip { font-size: .82rem; padding: .3em .8em; }
+    .slide-meta .tier { font-size: .78rem; padding: .32em .8em; }
+    .slide-when { font-size: 1.05rem; }
+    .slide-dday { font-size: 1rem; }
+    .slide-watermark { font-size: 38vw; }
+
+    .progress { height: 5px; }
+    .chrome { bottom: 4.4rem; }
+    .arrow { width: 3rem; height: 3rem; font-size: 1.5rem; }
+    .dot { width: 9px; height: 9px; }
+    .counter { font-size: .9rem; }
+
+    .toolbar { bottom: 4.4rem; left: 1.5rem; }
+    .tbtn { font-size: .78rem; padding: .55em 1em; }
+
+    .footer { height: 3.4rem; padding: 0 1.5rem; font-size: .92rem; }
+    .foot-next { max-width: 40%; }
+
+    .pausebadge, .exithint { font-size: .8rem; padding: .5em 1.1em; }
+    .empty-title { font-size: 1.8rem; }
+    .empty-mark { font-size: 3.2rem; }
+
+    .admin { width: 92%; max-width: 460px; }
+    .admin-head h2 { font-size: 1.15rem; }
+    .admin-body { padding: 1.1rem 1.1rem 2rem; }
+    .fld input[type="text"],
+    .fld input[type="number"],
+    .fld input[type="datetime-local"],
+    .fld input[type="file"],
+    .fld textarea,
+    .fld select,
+    .admin-gate input { font-size: 15px; }
+    .btn { padding: .55em 1.1em; }
+    .swatch { width: 40px; height: 26px; }
+    .thumb { height: 88px; }
+
+    /* 저사양 기기: 애니메이션·전환 최소화 */
+    .slide { background: #0b0e14; transition: opacity .25s linear; }
+    .slide.is-active .slide-art { -webkit-animation: none !important; animation: none !important; -webkit-transform: none !important; transform: none !important; }
+    .slide.is-active .slide-body { -webkit-animation: none !important; animation: none !important; }
+    .ticker-track { -webkit-animation-duration: 60s; animation-duration: 60s; }
+
+    /* 구형 + 좁은 화면: 화살표·점 줄과 버튼 줄 분리, 글자 축소 */
+    @media (max-width: 560px) {
+      .topbar { padding: .7rem 1rem; font-size: .85rem; }
+      .brand, .now { font-size: .85rem; white-space: nowrap; }
+      .date { display: none; }
+      .slide-title { font-size: 1.75rem; }
+      .slide-watermark { display: none; }
+      .tbtn { font-size: .72rem; padding: .5em .8em; }
+      .footer { height: 3rem; padding: 0 1rem; font-size: .82rem; }
+      .foot-next, .foot-div { display: none; }
+    }
+    @media (max-width: 820px) {
+      .arrow { display: none; }
+      .chrome { bottom: 4.1rem; }
+      .toolbar { left: 0; right: 0; bottom: 6.6rem; justify-content: center; }
+      .slide-body { padding: 1.2rem 1.2rem 9.2rem; }
+    }
+  }
+
+  /* ============ 낮은 화면(폰·태블릿 가로 등, 높이 480px 이하) ============
+     제목·여백을 줄여 배경 이미지와 글자가 겹치지 않게. clamp 없이 고정값이라
+     구형 삼성 인터넷에서도 그대로 적용된다. */
+  @media (max-height: 480px) {
+    /* 버튼 줄(2.9rem)+버튼 높이(약 2rem) 위에서 본문이 끝나야 D-day 칩과 안 겹침.
+       또 이 높이에서는 사진(contain)이 화면을 거의 다 채워 글자가 사진 위에 얹히므로,
+       글자 뒤 배경은 투명(사진이 그대로 보이게) — 가독성은 글자 그림자·테두리색에 맡긴다. */
+    .slide-body {
+      padding: .9rem 1.1rem 5.4rem;
+      max-width: 62%;
+      background: transparent;
+    }
+    .slide-title { font-size: 1.45rem; line-height: 1.22; }
+    .slide-meta .chip, .slide-meta .tier { font-size: .68rem; padding: .18em .6em; }
+    .slide-when { font-size: .82rem; }
+    .slide-dday { font-size: .8rem; }
+    .slide-watermark { display: none; }
+
+    .topbar { padding: .5rem 1rem; font-size: .8rem; }
+    .brand { font-size: .85rem; }
+
+    .footer { height: 2.5rem; min-height: 0; padding: 0 1rem; font-size: .76rem; }
+    .chrome { bottom: 2.9rem; }
+    .toolbar { bottom: 2.9rem; left: 1rem; right: auto; justify-content: flex-start; }
+    .toolbar .lbl { display: none; }        /* 아이콘만 → 화살표·점과 겹치지 않음 */
+    .tbtn { padding: .5em .7em; }
+    .arrow { width: 2.4rem; height: 2.4rem; font-size: 1.25rem; }
+  }
+</style>
+
+<script>
+/* 구형 브라우저(삼성 인터넷 등) 기능 감지 — 렌더 전에 html 에 클래스를 붙인다 */
+(function () {
+  var d = document, root = d.documentElement, cls = [];
+
+  // 1) flex 의 gap 실제 동작 여부 (Chromium 84 미만 = 삼성 인터넷 13 이하 미지원)
+  try {
+    var t = d.createElement("div");
+    t.style.cssText = "display:flex;flex-direction:column;gap:10px;position:absolute;visibility:hidden;height:auto";
+    t.appendChild(d.createElement("i"));
+    t.appendChild(d.createElement("i"));
+    root.appendChild(t);
+    if (t.scrollHeight < 10) cls.push("no-flexgap");
+    root.removeChild(t);
+  } catch (e) { cls.push("no-flexgap"); }
+
+  // 2) :focus-visible 지원 여부 (Chromium 86 미만 미지원)
+  try { d.querySelector(":focus-visible"); } catch (e) { cls.push("no-focusvisible"); }
+
+  // 3) 동적 뷰포트 단위(svh/dvh) 지원 여부 — 미지원이면 JS 로 실제 높이 지정
+  var hasSvh = false;
+  try { hasSvh = !!(window.CSS && CSS.supports && CSS.supports("height", "100svh")); } catch (e) {}
+  if (!hasSvh) {
+    cls.push("no-svh");
+    var setH = function () {
+      var st = d.getElementById("stage");
+      if (st) st.style.height = window.innerHeight + "px";
+    };
+    window.addEventListener("resize", setH);
+    window.addEventListener("orientationchange", function () { setTimeout(setH, 250); });
+    d.addEventListener("DOMContentLoaded", setH);
+    setTimeout(setH, 0);
+  }
+
+  if (cls.length) root.className += (root.className ? " " : "") + cls.join(" ");
+})();
+</script>
+
+<div class="stage" id="stage" aria-label="행사 안내 슬라이드">
+
+  <div class="topbar" id="topbar">
+    <div class="brand">
+      <span class="bname" id="brandName">○○고등학교</span><span class="btag" id="brandTag">행사 안내</span>
+    </div>
+    <div class="now" aria-hidden="true">
+      <span class="airwrap" id="airWrap"></span>
+      <span class="date" id="date"></span>
+      <span class="clock" id="clock"></span>
+    </div>
+  </div>
+
+  <ul class="slides" id="slides" aria-live="off"></ul>
+
+  <div class="progress" aria-hidden="true"><span id="progFill"></span></div>
+
+  <div class="pausebadge" id="pauseBadge" aria-hidden="true">❙❙ 일시정지 &nbsp;·&nbsp; <b>Space</b> 로 재생</div>
+  <div class="exithint" id="exitHint" aria-hidden="true">발표 모드 &nbsp;·&nbsp; <b>Esc</b> 종료</div>
+
+  <div class="chrome" id="chrome">
+    <button class="arrow" id="prevBtn" type="button" aria-label="이전 슬라이드">‹</button>
+    <div class="dots" id="dots"></div>
+    <button class="arrow" id="nextBtn" type="button" aria-label="다음 슬라이드">›</button>
+  </div>
+
+  <div class="footer" id="footer" aria-hidden="true">
+    <div class="foot-next" id="footNext"></div>
+    <div class="foot-div"></div>
+    <div class="ticker"><div class="ticker-track" id="tickerTrack"></div></div>
+    <div class="counter" id="counter">01 / 01</div>
+  </div>
+
+  <div class="toolbar" id="toolbar">
+    <button class="tbtn" id="playBtn" type="button" aria-pressed="false">
+      <span class="ico" aria-hidden="true">❙❙</span><span class="lbl">일시정지</span>
+    </button>
+    <button class="tbtn" id="displayBtn" type="button" aria-pressed="false">
+      <span class="ico" aria-hidden="true">▣</span><span class="lbl">발표 모드</span>
+    </button>
+    <button class="tbtn" id="fsBtn" type="button">
+      <span class="ico" aria-hidden="true">⤢</span><span class="lbl">전체화면</span>
+    </button>
+  </div>
+
+  <div class="empty" id="empty" hidden>
+    <div class="empty-mark">📣</div>
+    <p class="empty-title">지금 예정된 행사가 없습니다</p>
+    <p class="empty-sub">새 행사가 등록되면 이 화면에 표시됩니다.</p>
+  </div>
+
+  <div class="admin-backdrop" id="adminBackdrop"></div>
+
+  <aside class="admin" id="admin" aria-label="행사 입력" aria-hidden="true">
+    <div class="admin-head">
+      <h2>행사 입력 <span style="font-family:var(--font-mono);font-size:.7rem;color:var(--ink-faint);margin-left:.4em">Alt+A</span></h2>
+      <button class="admin-close" id="adminClose" type="button" aria-label="닫기">×</button>
+    </div>
+    <div class="admin-body">
+      <div class="admin-gate" id="adminGate">
+        <div class="auth-box">
+          <div class="gate-ico" aria-hidden="true">🔐</div>
+          <div class="gate-title">전광판 관리 — 로그인</div>
+          <p class="auth-status" id="authStatus"></p>
+          <div class="auth-tabs" role="tablist" aria-label="로그인 또는 회원가입">
+            <button type="button" id="tabLogin" class="on" role="tab" aria-selected="true">로그인</button>
+            <button type="button" id="tabSignup" role="tab" aria-selected="false">회원가입</button>
+          </div>
+          <form class="auth-form" id="loginForm" autocomplete="on">
+            <label for="lId">아이디</label>
+            <input type="text" id="lId" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+            <label for="lPw">비밀번호</label>
+            <input type="password" id="lPw" name="password" autocomplete="current-password" required>
+            <button class="btn primary" type="submit">로그인</button>
+          </form>
+          <form class="auth-form" id="signupForm" hidden>
+            <label for="sName">이름 (화면에 표시)</label>
+            <input type="text" id="sName" maxlength="20" autocomplete="name" placeholder="예: 홍길동" required>
+            <label for="sId">아이디 (영문 소문자·숫자 3~20자)</label>
+            <input type="text" id="sId" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="예: teacher01" required>
+            <label for="sPw">비밀번호 (6자 이상)</label>
+            <input type="password" id="sPw" minlength="6" autocomplete="new-password" required>
+            <label for="sPw2">비밀번호 확인</label>
+            <input type="password" id="sPw2" minlength="6" autocomplete="new-password" required>
+            <div class="auth-form" id="sCodeWrap">
+              <label for="sCode">학교 가입 코드</label>
+              <input type="text" id="sCode" autocomplete="off" autocapitalize="off" placeholder="관리자에게 받은 코드">
+            </div>
+            <button class="btn primary" type="submit">가입하고 시작하기</button>
+          </form>
+          <p class="gate-err" id="gateErr" role="alert"></p>
+          <p class="gate-tip">처음 가입한 사람이 <b>관리자</b>가 되고, 다른 선생님은 관리자가 정한 <b>가입 코드</b>로 가입합니다.<br>
+          <a href="/guide" target="_blank" rel="noopener">설치·사용 안내 보기</a> · 닫기 <b>Esc</b> / <b>Alt+A</b></p>
+        </div>
+      </div>
+
+      <div class="setbox" id="acctBox">
+        <h3 class="setbox-h">내 계정</h3>
+        <p class="acct-line"><span id="acctWho"></span><button class="btn ghost" type="button" id="logoutBtn">로그아웃</button></p>
+        <details class="pw-change">
+          <summary>비밀번호 바꾸기</summary>
+          <div class="fld"><label for="pwOld">현재 비밀번호</label><input type="password" id="pwOld" autocomplete="current-password"></div>
+          <div class="fld"><label for="pwNew">새 비밀번호 (6자 이상)</label><input type="password" id="pwNew" autocomplete="new-password"></div>
+          <div class="admin-actions" style="margin-top:.5rem"><button class="btn ghost" type="button" id="pwSave">비밀번호 변경</button></div>
+        </details>
+        <div id="adminOnly" hidden>
+          <h3 class="setbox-h" style="margin-top:.6rem">회원 관리 (관리자)</h3>
+          <div class="fld">
+            <label for="fCode">학교 가입 코드 — 다른 선생님이 회원가입할 때 입력</label>
+            <input type="text" id="fCode" maxlength="40" autocomplete="off" placeholder="새 코드 입력 (4자 이상)">
+            <span class="sub-hint" id="codeState"></span>
+          </div>
+          <div class="admin-actions">
+            <button class="btn ghost" type="button" id="codeSave">가입 코드 저장</button>
+            <button class="btn ghost" type="button" id="codeClear">새 가입 막기</button>
+          </div>
+          <div class="member-list" id="memberList"></div>
+        </div>
+        <p class="sync-msg" id="acctMsg" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="setbox">
+        <div class="fld-row">
+          <div class="fld">
+            <label for="fSchool">학교(기관) 이름</label>
+            <input type="text" id="fSchool" maxlength="24" placeholder="○○고등학교">
+          </div>
+          <div class="fld">
+            <label for="fTag">안내 문구</label>
+            <input type="text" id="fTag" maxlength="20" placeholder="행사 안내">
+          </div>
+        </div>
+        <div class="fld">
+          <label for="fEmpty">행사가 없을 때 문구 (비우면 아무것도 표시 안 함)</label>
+          <input type="text" id="fEmpty" maxlength="30" placeholder="지금 예정된 행사가 없습니다">
+        </div>
+        <p class="hint">상단 바와 빈 화면에 표시되는 문구입니다. 입력하면 바로 반영·저장됩니다.</p>
+        <p class="sync-msg" id="syncMsg" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="setbox">
+        <h3 class="setbox-h">외부 연동 — 미세먼지 · 급식</h3>
+
+        <div class="fld fld-check">
+          <input type="checkbox" id="fShowAir">
+          <label for="fShowAir">상단 바에 미세먼지 표시</label>
+        </div>
+        <div class="fld">
+          <label for="fAirRegion">지역 이름 <span class="sub-hint">(표시용)</span></label>
+          <input type="text" id="fAirRegion" maxlength="20" placeholder="서울 금천구">
+        </div>
+        <div class="fld-row">
+          <div class="fld">
+            <label for="fAirLat">위도</label>
+            <input type="number" id="fAirLat" step="0.0001" placeholder="37.4569">
+          </div>
+          <div class="fld">
+            <label for="fAirLon">경도</label>
+            <input type="number" id="fAirLon" step="0.0001" placeholder="126.8955">
+          </div>
+        </div>
+        <div class="admin-actions">
+          <button class="btn ghost" type="button" id="airHereBtn">현재 위치로</button>
+          <button class="btn ghost" type="button" id="airTestBtn">지금 조회</button>
+        </div>
+        <p class="sync-msg" id="airMsg" role="status" aria-live="polite"></p>
+
+        <div class="fld fld-check">
+          <input type="checkbox" id="fShowMeal">
+          <label for="fShowMeal">오늘의 급식 슬라이드 표시</label>
+        </div>
+        <div class="fld">
+          <label for="fNeisKey">나이스(NEIS) 인증키 <span class="sub-hint">(선택 — 비우면 공용 한도로 조회)</span></label>
+          <input type="password" id="fNeisKey" autocomplete="off" placeholder="사용량이 초과될 때만 입력">
+        </div>
+        <div class="fld">
+          <label for="fSchoolQ">학교 검색</label>
+          <input type="text" id="fSchoolQ" placeholder="예: 우리초">
+        </div>
+        <div class="fld">
+          <select id="fSchoolPick"><option value="">— 검색 결과 —</option></select>
+        </div>
+        <div class="admin-actions">
+          <button class="btn ghost" type="button" id="schoolSearchBtn">학교 찾기</button>
+          <button class="btn ghost" type="button" id="mealTestBtn">급식 지금 조회</button>
+        </div>
+        <p class="sync-msg" id="mealMsg" role="status" aria-live="polite"></p>
+
+        <p class="hint">둘 다 인증키가 필요 없는 공개 API 입니다.
+        미세먼지는 <b>Open-Meteo 대기질</b>(위경도 기준)에서 10분마다,
+        급식은 <b>나이스 교육정보 개방포털</b>에서 30분마다 새로 불러옵니다.</p>
+      </div>
+
+      <form id="adminForm">
+        <input type="hidden" id="fEditId">
+        <div class="fld">
+          <label for="fTitle">제목 *</label>
+          <textarea id="fTitle" required maxlength="120" rows="2" placeholder="가을 대동제 〈빛나는 우리〉&#10;— 대운동장, 전교생·학부모 초대"></textarea>
+          <span class="sub-hint">Enter 로 줄바꿈 · Ctrl+Enter 로 저장</span>
+        </div>
+        <div class="fld-row">
+          <div class="fld">
+            <label for="fCategory">카테고리</label>
+            <input type="text" id="fCategory" maxlength="8" placeholder="축제">
+          </div>
+          <div class="fld">
+            <label for="fTier">중요도</label>
+            <select id="fTier">
+              <option value="urgent">긴급</option>
+              <option value="important">중요</option>
+              <option value="normal" selected>일반</option>
+            </select>
+          </div>
+        </div>
+        <div class="fld-row">
+          <div class="fld">
+            <label for="fStart">행사 일시</label>
+            <input type="datetime-local" id="fStart">
+          </div>
+          <div class="fld">
+            <label for="fEnd">게시 종료 *</label>
+            <input type="datetime-local" id="fEnd" required>
+          </div>
+        </div>
+        <div class="fld">
+          <label for="fNote">일시 대신 표시할 문구</label>
+          <input type="text" id="fNote" maxlength="24" placeholder="상시 접수 / 10월 31일까지">
+        </div>
+        <div class="fld-row">
+          <div class="fld">
+            <label for="fSeconds">표시 시간(초)</label>
+            <input type="number" id="fSeconds" min="4" max="60" placeholder="10">
+          </div>
+          <div class="fld fld-check">
+            <input type="checkbox" id="fPinned">
+            <label for="fPinned">맨 앞에 고정</label>
+          </div>
+        </div>
+        <div class="fld">
+          <label for="fImage">배경 이미지 (선택 · 미선택 시 색상 사용)</label>
+          <input type="file" id="fImage" accept="image/*">
+          <div class="swatches" id="swatches"></div>
+          <div class="thumb" id="fThumb"><span class="thumb-text" id="fThumbText"></span></div>
+        </div>
+        <div class="fld">
+          <label>글자색 (제목 색상)</label>
+          <div class="color-picker-row">
+            <div class="swatches text-swatches" id="textColorSwatches"></div>
+            <div class="custom-color-wrap">
+              <input type="color" id="fTextColorCustom" value="#ffffff" title="직접 색상 선택">
+              <button class="btn ghost text-color-reset" type="button" id="textColorReset" title="기본 흰색으로">기본색</button>
+            </div>
+          </div>
+        </div>
+        <div class="fld">
+          <label>글자 테두리색 (외곽선)</label>
+          <div class="color-picker-row">
+            <div class="swatches text-swatches" id="strokeColorSwatches"></div>
+            <div class="custom-color-wrap">
+              <input type="color" id="fStrokeColorCustom" value="#000000" title="직접 테두리색 선택">
+              <button class="btn ghost text-color-reset" type="button" id="strokeColorReset" title="테두리 없음으로 되돌리기">테두리 없음</button>
+            </div>
+          </div>
+        </div>
+        <div class="admin-actions">
+          <button class="btn primary" type="submit" id="fSubmit">추가</button>
+          <button class="btn ghost" type="button" id="fCancel">입력 지우기</button>
+        </div>
+        <p class="admin-msg" id="adminMsg" role="status" aria-live="polite"></p>
+      </form>
+
+      <div class="admin-list" id="adminList"></div>
+
+      <div class="admin-actions">
+        <button class="btn" type="button" id="serverSave">서버에 지금 저장</button>
+        <button class="btn ghost" type="button" id="adminReset">기본 예시로 초기화</button>
+      </div>
+      <div class="admin-actions" style="margin-top: .4rem;">
+        <button class="btn danger" type="button" id="forceReloadAll" style="width: 100%;">🔄 연결된 모든 화면 강제 새로고침</button>
+      </div>
+      <p class="hint"><b>Alt+A</b> 로 이 입력 화면을 열고 닫습니다. 로그인한 회원이 입력·수정하면 이 브라우저와 <b>이 사이트의 서버(Vercel + Upstash Redis)</b>에 함께 저장되어 다른 기기에서도 같은 내용이 보이며, <b>서버 변경 감지 시 자동 반영</b> 및 <b>매일 오전 8시·9시·낮 12시 정기 새로고침</b>이 동작합니다. 게시 종료 일시가 지난 행사는 자동으로 삭제됩니다.</p>
+    </div>
+  </aside>
+
+  <p class="sr-only" id="status" aria-live="polite"></p>
+</div>
+
+<script>
+/* ---- 아주 구형 브라우저용 최소 폴리필 (구형 삼성 인터넷/삼성 브라우저) ---- */
+if (!String.prototype.padStart) {
+  String.prototype.padStart = function (len, pad) {
+    var s = String(this);
+    len = len >> 0;
+    pad = pad === undefined ? " " : String(pad);
+    if (s.length >= len || !pad) return s;
+    var need = len - s.length, full = "";
+    while (full.length < need) full += pad;
+    return full.slice(0, need) + s;
+  };
+}
+if (typeof Object.assign !== "function") {
+  Object.assign = function (t) {
+    for (var i = 1; i < arguments.length; i++) {
+      var s = arguments[i]; if (!s) continue;
+      for (var k in s) if (Object.prototype.hasOwnProperty.call(s, k)) t[k] = s[k];
+    }
+    return t;
+  };
+}
+if (!window.requestAnimationFrame) {
+  window.requestAnimationFrame = function (cb) { return setTimeout(function () { cb(Date.now()); }, 16); };
+}
+
+/* =========================================================================
+   행사 안내 전광판
+   · 입력 화면은 단축키 Alt+A(맥은 Option+A) 또는 주소 끝 #admin 으로 엽니다(화면에 버튼 없음).
+   · 처음 열면 회원가입·로그인 화면이 나옵니다. 첫 가입자가 관리자, 이후 가입은 관리자가 정한 가입 코드 필요.
+   · 행사·설정은 Vercel 서버(api/)를 거쳐 Upstash Redis 에 저장되고, 이 브라우저에도 사본이 남습니다(localStorage).
+   · 아래 CONFIG / EVENTS 는 처음 실행 시 채워지는 기본 예시입니다.
+   · tier : "urgent"(긴급) | "important"(중요) | "normal"(일반)
+   · eventStart 를 넣으면 D-day 가 자동 계산됩니다. 없으면 note 문구가 표시됩니다.
+   · endAt(게시 종료)이 지난 행사는 자동으로 삭제됩니다(이 브라우저·서버 모두).
+   ========================================================================= */
+
+const CONFIG = {
+  schoolName: "○○고등학교",
+  tagline: "행사 안내",
+  showClock: true,
+  slideSeconds: 10,                        // 슬라이드당 표시 시간(초) 기본값
+  adminHotkey: (e) => e.altKey && (e.code === "KeyA" || e.key === "a" || e.key === "A"),
+
+  // 자동 새로고침 및 서버 동기화 설정
+  autoReload: {
+    enabled: true,                         // 정기 새로고침 활성화
+    hours: [8, 9, 12],                     // 정기 새로고침 시간 (오전 8시, 9시, 낮 12시)
+    minute: 0,                             // 0분 (정각)
+    catchUpMinutes: 45,                    // 화면이 꺼져 시각을 놓쳤을 때 따라잡기 허용 범위(분)
+    pollServer: true,                      // 서버 변경 자동 감지 활성화
+    pollIntervalSeconds: 30,               // 서버 변경 확인 주기 (30초)
+  },
+
+  // 외부 연동 기본값 — 둘 다 인증키가 필요 없는 공개 API 이므로 그대로 적어 둔다.
+  //  · 미세먼지: Open-Meteo 대기질 (위경도 기준, 무인증)
+  //  · 급식: 나이스 교육정보 개방포털 (인증키 없이 공용 한도로 조회, 필요하면 Alt+A 에서 키 입력)
+  // 학교마다 Alt+A → 로그인 → '외부 연동' 에서 바꿔 저장하면 됩니다.
+  air: { lat: 37.5663, lon: 126.9779, region: "서울" },
+  meal: { atptCode: "", schoolCode: "", schoolName: "" },
+};
+
+function inDays(n, h = 9, m = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  d.setHours(h, m, 0, 0);
+  return d;
+}
+
+/* 배경색 프리셋 — 이미지를 올리지 않은 행사에 사용 */
+const PRESETS = [
+  { name: "레드",   css: "linear-gradient(135deg, #3a0d0d 0%, #a11f1f 52%, #e0533a 100%)" },
+  { name: "퍼플",   css: "linear-gradient(125deg, #3b1578 0%, #ab2f7e 50%, #f0a13c 100%)" },
+  { name: "블루",   css: "linear-gradient(135deg, #0f1a3a 0%, #24407e 58%, #5f7fb8 100%)" },
+  { name: "틸",     css: "linear-gradient(135deg, #07312e 0%, #116b63 55%, #57b0a6 100%)" },
+  { name: "그린",   css: "linear-gradient(135deg, #123a1e 0%, #2e8f4c 55%, #a7d24e 100%)" },
+  { name: "인디고", css: "linear-gradient(135deg, #221a5c 0%, #3b4bb0 55%, #7aa0e0 100%)" },
+];
+
+/* 글자색 프리셋 */
+const TEXT_COLORS = [
+  { name: "기본 흰색", color: "#ffffff" },
+  { name: "연노랑",   color: "#fef08a" },
+  { name: "골드",     color: "#facc15" },
+  { name: "주황",     color: "#fb923c" },
+  { name: "하늘",     color: "#38bdf8" },
+  { name: "연두",     color: "#4ade80" },
+  { name: "진한 먹색", color: "#18181b" },
+];
+
+/* 글자 테두리색(외곽선) 프리셋 */
+const STROKE_COLORS = [
+  { name: "테두리 없음", color: "" },
+  { name: "또렷한 검정", color: "#000000" },
+  { name: "진한 먹색",   color: "#1e293b" },
+  { name: "깨끗한 흰색", color: "#ffffff" },
+  { name: "골드 외곽선", color: "#facc15" },
+  { name: "네이비",     color: "#0f172a" },
+  { name: "다크 레드",   color: "#450a0a" },
+];
+
+const EVENTS = [
+  {
+    title: "방재 훈련 — 5교시 종과 동시에 전교생 운동장 대피",
+    category: "안전",
+    tier: "urgent",
+    eventStart: inDays(0, 14, 0),
+    endAt: inDays(0, 23, 59),
+    art: "linear-gradient(135deg, #3a0d0d 0%, #a11f1f 52%, #e0533a 100%)",
+    seconds: 12,
+  },
+  {
+    title: "가을 대동제 〈빛나는 우리〉",
+    category: "축제",
+    tier: "important",
+    pinned: true,
+    eventStart: inDays(3, 17, 0),
+    endAt: inDays(3, 21, 30),
+    art: "linear-gradient(125deg, #3b1578 0%, #ab2f7e 50%, #f0a13c 100%)",
+  },
+  {
+    title: "2학기 중간고사",
+    category: "학사",
+    tier: "important",
+    eventStart: inDays(12, 9, 0),
+    endAt: inDays(15, 17, 0),
+    art: "linear-gradient(135deg, #0f1a3a 0%, #24407e 58%, #5f7fb8 100%)",
+  },
+  {
+    title: "시험 대비 도서관 야간 개방 기간 연장",
+    category: "도서관",
+    tier: "normal",
+    note: "10월 31일까지",
+    endAt: inDays(20, 23, 59),
+    art: "linear-gradient(135deg, #07312e 0%, #116b63 55%, #57b0a6 100%)",
+  },
+  {
+    title: "방송·댄스 동아리 신입 부원 모집",
+    category: "동아리",
+    tier: "normal",
+    note: "상시 접수",
+    endAt: inDays(25, 23, 59),
+    art: "linear-gradient(135deg, #123a1e 0%, #2e8f4c 55%, #a7d24e 100%)",
+  },
+  {
+    title: "진로 특강 — 대학 입시 설명회",
+    category: "진로",
+    tier: "important",
+    eventStart: inDays(6, 15, 30),
+    endAt: inDays(6, 17, 30),
+    art: "linear-gradient(135deg, #221a5c 0%, #3b4bb0 55%, #7aa0e0 100%)",
+  },
+];
+
+/* ===================== 이하 동작 코드 ===================== */
+
+const TIER = {
+  urgent:    { label: "긴급", icon: "⚠", color: "var(--urgent)", rank: 0 },
+  important: { label: "중요", icon: "★", color: "var(--important)", rank: 1 },
+  normal:    { label: "일반", icon: "●", color: "var(--normal)", rank: 2 },
+};
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => (
+  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]
+));
+
+const WD = ["일", "월", "화", "수", "목", "금", "토"];
+
+function fmtWhen(d) {
+  const t = new Date(d);
+  let s = `${t.getMonth() + 1}월 ${t.getDate()}일 (${WD[t.getDay()]})`;
+  if (t.getHours() || t.getMinutes()) {
+    s += ` ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+  }
+  return s;
+}
+
+function ddayLabel(ev) {
+  if (!ev.eventStart) return ev.note || "안내";
+  const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+  const diff = Math.round((startOfDay(ev.eventStart) - startOfDay(new Date())) / 86400000);
+  if (diff > 0) return "D-" + diff;
+  if (diff === 0) return "D-DAY";
+  return "진행 중";
+}
+
+const stage = document.getElementById("stage");
+const slidesEl = document.getElementById("slides");
+const dotsEl = document.getElementById("dots");
+const progFill = document.getElementById("progFill");
+const counterEl = document.getElementById("counter");
+const statusEl = document.getElementById("status");
+const playBtn = document.getElementById("playBtn");
+const displayBtn = document.getElementById("displayBtn");
+const fsBtn = document.getElementById("fsBtn");
+const emptyEl = document.getElementById("empty");
+const footerEl = document.getElementById("footer");
+const footNext = document.getElementById("footNext");
+const tickerTrack = document.getElementById("tickerTrack");
+const dateEl = document.getElementById("date");
+const clockEl = document.getElementById("clock");
+
+const adminEl = document.getElementById("admin");
+const adminBackdrop = document.getElementById("adminBackdrop");
+const adminBtn = document.getElementById("adminBtn");   // 없음: 입력은 단축키(Alt+A) 로만
+const adminClose = document.getElementById("adminClose");
+const adminListEl = document.getElementById("adminList");
+const adminForm = document.getElementById("adminForm");
+const swatchesEl = document.getElementById("swatches");
+const fEditId = document.getElementById("fEditId");
+const fTitle = document.getElementById("fTitle");
+const fCategory = document.getElementById("fCategory");
+const fTier = document.getElementById("fTier");
+const fPinned = document.getElementById("fPinned");
+const fStart = document.getElementById("fStart");
+const fEnd = document.getElementById("fEnd");
+const fNote = document.getElementById("fNote");
+const fSeconds = document.getElementById("fSeconds");
+const fImage = document.getElementById("fImage");
+const fThumb = document.getElementById("fThumb");
+const fThumbText = document.getElementById("fThumbText");
+const textColorSwatchesEl = document.getElementById("textColorSwatches");
+const fTextColorCustom = document.getElementById("fTextColorCustom");
+const textColorResetBtn = document.getElementById("textColorReset");
+const strokeColorSwatchesEl = document.getElementById("strokeColorSwatches");
+const fStrokeColorCustom = document.getElementById("fStrokeColorCustom");
+const strokeColorResetBtn = document.getElementById("strokeColorReset");
+const fSubmit = document.getElementById("fSubmit");
+const fCancel = document.getElementById("fCancel");
+const fSchool = document.getElementById("fSchool");
+const fTag = document.getElementById("fTag");
+const fEmpty = document.getElementById("fEmpty");
+const adminGate = document.getElementById("adminGate");
+const gateErr = document.getElementById("gateErr");
+
+const airWrap = document.getElementById("airWrap");
+const fShowAir = document.getElementById("fShowAir");
+const fAirRegion = document.getElementById("fAirRegion");
+const fAirLat = document.getElementById("fAirLat");
+const fAirLon = document.getElementById("fAirLon");
+const fShowMeal = document.getElementById("fShowMeal");
+const fNeisKey = document.getElementById("fNeisKey");
+const fSchoolQ = document.getElementById("fSchoolQ");
+const fSchoolPick = document.getElementById("fSchoolPick");
+
+const brandNameEl = document.getElementById("brandName");
+const brandTagEl = document.getElementById("brandTag");
+const emptyTitleEl = emptyEl.querySelector(".empty-title");
+const emptyMarkEl = emptyEl.querySelector(".empty-mark");
+const emptySubEl = emptyEl.querySelector(".empty-sub");
+
+/* ---------- 저장소 (이 브라우저에 보관) ---------- */
+const STORE_KEY = "banner-board:v1";
+const SETTINGS_KEY = "banner-board:settings:v1";
+const UNLOCK_KEY = "banner-board:unlocked";
+const AUTH_KEY = "banner-board:auth";
+
+/* ---------- 로그인 상태 (토큰은 이 브라우저에 보관, 30일 유효) ---------- */
+let auth = null;
+try { auth = JSON.parse(localStorage.getItem(AUTH_KEY) || "null"); } catch (e) { auth = null; }
+function authToken() { return auth && auth.token ? auth.token : ""; }
+function authHeaders(h) {
+  h = h || {};
+  if (authToken()) h.Authorization = "Bearer " + authToken();
+  return h;
+}
+function setAuth(a) {
+  auth = a;
+  try {
+    if (a) localStorage.setItem(AUTH_KEY, JSON.stringify(a));
+    else localStorage.removeItem(AUTH_KEY);
+  } catch (e) {}
+  if (typeof renderAccount === "function") renderAccount();
+}
+async function authApi(body) {
+  const r = await fetch("/api/auth", {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(body),
+  });
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    const err = new Error(j.error || ("서버 오류 (HTTP " + r.status + ")"));
+    err.status = r.status;
+    throw err;
+  }
+  return j;
+}
+
+function hashStr(s) {
+  s = String(s);
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return "h" + (h >>> 0).toString(36);
+}
+
+// 주소 끝에 #reset → 모든 저장 내용 초기화(비밀번호 분실 대비)
+if (location.hash === "#reset") {
+  try {
+    localStorage.removeItem(STORE_KEY);
+    localStorage.removeItem(SETTINGS_KEY);
+    sessionStorage.removeItem(UNLOCK_KEY);
+    localStorage.removeItem(AUTH_KEY);
+  } catch (e) {}
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+}
+
+let unlocked = false;
+try { unlocked = sessionStorage.getItem(UNLOCK_KEY) === "1"; } catch (e) {}
+
+function loadSettings() {
+  try {
+    const s = localStorage.getItem(SETTINGS_KEY);
+    if (s) { const o = JSON.parse(s); if (o && typeof o === "object") return o; }
+  } catch (e) {}
+  return {};
+}
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+  pushToServer();
+}
+const DEFAULT_SETTINGS = {
+  schoolName: CONFIG.schoolName,
+  tagline: CONFIG.tagline,
+  emptyText: "지금 예정된 행사가 없습니다",
+  // 외부 연동 — 미세먼지(Open-Meteo) · 급식(나이스)
+  showAir: true,
+  airLat: CONFIG.air.lat,
+  airLon: CONFIG.air.lon,
+  airRegion: CONFIG.air.region,
+  showMeal: true,
+  neisKey: "",                                  // 비워 두면 공용 한도로 조회
+  atptCode: CONFIG.meal.atptCode,
+  neisSchoolCode: CONFIG.meal.schoolCode,
+  neisSchoolName: CONFIG.meal.schoolName,
+  forceReloadAt: 0,                             // 전체 화면 원격 강제 새로고침 타임스탬프
+};
+let settings = Object.assign({}, DEFAULT_SETTINGS, loadSettings());
+
+function applySettings() {
+  brandNameEl.textContent = settings.schoolName || "";
+  brandTagEl.textContent = settings.tagline || "";
+  const et = (settings.emptyText || "").trim();
+  emptyTitleEl.textContent = et;
+  emptyTitleEl.style.display = et ? "" : "none";
+  emptyMarkEl.style.display = et ? "" : "none";
+  emptySubEl.style.display = et ? "" : "none";
+}
+applySettings();
+
+function loadEvents() {
+  try {
+    const s = localStorage.getItem(STORE_KEY);
+    if (s) { const a = JSON.parse(s); if (Array.isArray(a) && a.length) return a; }
+  } catch (e) {}
+  return null;
+}
+function saveEvents() {
+  let ok = true;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(rawEvents)); }
+  catch (e) {
+    ok = false;
+    showMsg("저장 공간이 부족합니다. 이미지 용량을 줄이거나 지난 행사를 삭제해 주세요.");
+  }
+  pushToServer();
+  return ok;
+}
+
+/* ---------- 서버(오라클) 동기화 ---------- */
+// 이 사이트(Vercel)의 api/banner/data.js 가 Upstash Redis 에 저장합니다.
+const SERVER_URL = "/api/banner/data";
+// 로그인한 화면은 CDN 캐시를 건너뛰고 항상 최신 값을 받습니다.
+function dataUrl() { return authToken() ? SERVER_URL + "?fresh=" + Date.now() : SERVER_URL; }
+let serverOnline = false;
+let serverHadEvents = false;
+let _lastServerFingerprint = "";
+
+function calcFingerprint(events, sets) {
+  try {
+    return JSON.stringify({
+      events: events || [],
+      settings: sets || {}
+    });
+  } catch (e) {
+    return "";
+  }
+}
+
+function setSync(t) {
+  const el = document.getElementById("syncMsg");
+  if (el) el.textContent = t || "";
+}
+
+const FORCE_RELOAD_KEY = "banner-board:last-force-reload";
+
+// 서버 설정에 원격 강제 새로고침 신호가 있는지 확인 (구형 브라우저 호환)
+function checkForceReload(serverSettings) {
+  if (!serverSettings || !serverSettings.forceReloadAt) return false;
+  var serverAt = Number(serverSettings.forceReloadAt);
+  if (!serverAt || isNaN(serverAt)) return false;
+
+  var localAt = null;
+  try {
+    var val = localStorage.getItem(FORCE_RELOAD_KEY);
+    if (val !== null) localAt = Number(val) || 0;
+  } catch (e) {}
+
+  if (localAt === null) {
+    // 첫 로딩 시점: 과거의 신호로 즉시 새로고침되는 것을 방지하고 기준점만 기록
+    try { localStorage.setItem(FORCE_RELOAD_KEY, String(serverAt)); } catch (e) {}
+    return false;
+  }
+
+  if (serverAt > localAt) {
+    try { localStorage.setItem(FORCE_RELOAD_KEY, String(serverAt)); } catch (e) {}
+    console.log("[ForceReload] 관리자 원격 강제 새로고침 신호 수신 (" + serverAt + ") → 캐시 무력화 및 전체화면 발표 모드로 새로고침");
+    setSync("원격 강제 새로고침 실행 중 (발표 모드)…");
+    setTimeout(function () {
+      if (!isAdminOpen()) {
+        hardReload("#display");
+      }
+    }, 500);
+    return true;
+  }
+  return false;
+}
+
+async function loadFromServer() {
+  try {
+    const r = await fetch(dataUrl(), { cache: "no-store" });
+    if (!r.ok) throw new Error("http " + r.status);
+    const d = await r.json();
+    serverOnline = true;
+    serverHadEvents = Array.isArray(d.events) && d.events.length > 0;
+    if (serverHadEvents) {
+      rawEvents = d.events;
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(rawEvents)); } catch (e) {}
+    }
+    if (d.settings && typeof d.settings === "object") {
+      const localPw = settings.pwHash;              // 이 기기의 비밀번호는 유지
+      settings = Object.assign({}, DEFAULT_SETTINGS, d.settings);
+      if (localPw) settings.pwHash = localPw;
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+      checkForceReload(d.settings);
+    }
+    _lastServerFingerprint = calcFingerprint(d.events, d.settings);
+    return true;
+  } catch (e) {
+    serverOnline = false;
+    return false;
+  }
+}
+
+let _pushTimer = null;
+function pushToServer(immediate) {
+  clearTimeout(_pushTimer);
+  const doPush = async () => {
+    if (!authToken()) {
+      setSync("로그인하면 서버에 저장됩니다 (지금은 이 브라우저에만 저장)");
+      _pushTimer = null;
+      return;
+    }
+    try {
+      await uploadInlineImages();
+      const payload = { events: rawEvents, settings: settings };
+      const r = await fetch(SERVER_URL, {
+        method: "PUT",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(payload),
+      });
+      if (r.status === 401) {
+        authExpired();
+      } else if (r.ok) {
+        serverOnline = true;
+        _lastServerFingerprint = calcFingerprint(payload.events, payload.settings);
+        setSync("서버에 저장됨 · " + new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }));
+      } else {
+        const j = await r.json().catch(() => ({}));
+        setSync("⚠ 서버 저장 실패: " + (j.error || ("HTTP " + r.status)));
+      }
+    } catch (e) {
+      if (e && e.status === 401) authExpired();
+      else if (e && e.upload) setSync("⚠ 이미지 업로드 실패: " + e.message);
+      else { serverOnline = false; setSync("오프라인 — 이 브라우저에만 저장됨"); }
+    } finally {
+      _pushTimer = null;
+    }
+  };
+  if (immediate) {
+    doPush();
+  } else {
+    _pushTimer = setTimeout(doPush, 500);
+  }
+}
+
+// 배경 이미지(data URL)는 행사 목록과 따로 서버에 올리고, 목록에는 이미지 주소만 남깁니다.
+// (한 번에 보내는 용량을 줄여 Vercel 요청 크기 제한 4.5MB 에 걸리지 않게 함)
+async function uploadInlineImages() {
+  let changed = false;
+  for (let i = 0; i < rawEvents.length; i++) {
+    const ev = rawEvents[i];
+    const m = /url\(\s*['"]?(data:image[^'")]+)['"]?\s*\)/.exec(ev.art || "");
+    if (!m) continue;
+    const r = await fetch("/api/banner/image", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ data: m[1] }),
+    });
+    let j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok) {
+      const err = new Error(j.error || ("HTTP " + r.status));
+      err.status = r.status; err.upload = true;
+      throw err;
+    }
+    ev.art = "url('" + j.url + "')";
+    changed = true;
+  }
+  if (changed) { try { localStorage.setItem(STORE_KEY, JSON.stringify(rawEvents)); } catch (e) {} }
+}
+function authExpired() {
+  setAuth(null);
+  setSync("⚠ 로그인이 만료되었습니다. Alt+A 로 다시 로그인하세요.");
+  if (isAdminOpen()) { refreshGate(); gateErr.textContent = "로그인이 만료되었습니다. 다시 로그인하세요."; }
+}
+
+/* ---------- 서버 변경 실시간 감지 및 자동 새로고침 ---------- */
+let _checkingServer = false;
+async function checkServerUpdate() {
+  if (_checkingServer) return;
+  // 관리자 창이 열려 있거나, 로컬 저장이 대기 중이면 방해하지 않음
+  if (isAdminOpen() || _pushTimer) return;
+  _checkingServer = true;
+  try {
+    const r = await fetch(dataUrl(), { cache: "no-store" });
+    if (!r.ok) {
+      serverOnline = false;
+      return;
+    }
+    const d = await r.json();
+    serverOnline = true;
+
+    // 1) 관리자 원격 강제 새로고침 명령 확인
+    if (d.settings && checkForceReload(d.settings)) {
+      return;
+    }
+
+    const currentFp = calcFingerprint(d.events, d.settings);
+
+    // 2) 최초 로딩 이후 서버 내용이 변경된 경우
+    if (_lastServerFingerprint && currentFp && currentFp !== _lastServerFingerprint) {
+      console.log("[AutoSync] 서버 변경 감지됨 → 새로고침으로 최신 데이터 반영");
+      _lastServerFingerprint = currentFp;
+
+      // 변경된 최신 데이터를 로컬에 즉시 저장
+      if (Array.isArray(d.events)) {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(d.events)); } catch (e) {}
+      }
+      if (d.settings && typeof d.settings === "object") {
+        const localPw = settings.pwHash;
+        const merged = Object.assign({}, DEFAULT_SETTINGS, d.settings);
+        if (localPw) merged.pwHash = localPw;
+        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)); } catch (e) {}
+      }
+
+      setSync("서버 데이터 변경됨 · 새로고침 중…");
+      setTimeout(() => {
+        if (!isAdminOpen()) {
+          hardReload();
+        }
+      }, 1000);
+    } else if (!_lastServerFingerprint && currentFp) {
+      _lastServerFingerprint = currentFp;
+    }
+  } catch (e) {
+    serverOnline = false;
+  } finally {
+    _checkingServer = false;
+  }
+}
+
+/* ---------- 정기 자동 새로고침 (오전 8시·9시, 낮 12시) ----------
+   구형 삼성 인터넷(WebView) 대응 메모:
+   · 화면이 꺼지거나 탭이 뒤로 밀리면 setInterval 이 몇 분씩 밀리거나 아예 멈춘다.
+     → "정각 그 순간"을 노리지 않고, 예정 시각을 지났는지로 판정하고 놓친 슬롯은 따라잡는다.
+     → 화면이 다시 켜질 때(visibilitychange/pageshow/focus)에도 즉시 한 번 확인한다.
+   · location.reload() 가 캐시된 문서를 그대로 되돌려 주는 경우가 있어,
+     주소에 캐시 무력화 값(_r)을 붙여 다시 열어 확실히 새 문서를 받게 한다.
+   · 옵셔널 체이닝(?.)·Set·padStart 등은 쓰지 않는다(구버전에서 스크립트 전체가 죽음).   */
+const SCHEDULED_RELOAD_KEY = "banner-board:last-scheduled-reload";
+let _isReloading = false;
+let _reloadDone = null;   // 이번 세션에서 이미 처리한 슬롯 { "20260908_09": true }
+
+function reloadSlotConfig() {
+  const cfg = CONFIG.autoReload || {};
+  const hours = Array.isArray(cfg.hours)
+    ? cfg.hours
+    : (typeof cfg.hour === "number" ? [cfg.hour] : [8, 9, 12]);
+  return {
+    hours: hours,
+    minute: typeof cfg.minute === "number" ? cfg.minute : 0,
+    catchUp: typeof cfg.catchUpMinutes === "number" ? cfg.catchUpMinutes : 45,
+  };
+}
+
+function reloadSlotKey(d, h) {
+  const p = (n) => (n < 10 ? "0" + n : "" + n);
+  return "" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "_" + p(h);
+}
+
+// 페이지를 연 시점에 이미 지나간 오늘의 슬롯은 "처리됨"으로 표시해 둔다.
+// (예: 10시에 켰다고 해서 8·9시 몫으로 곧바로 새로고침하지 않도록)
+function initScheduledReload() {
+  const s = reloadSlotConfig();
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  _reloadDone = {};
+  for (let i = 0; i < s.hours.length; i++) {
+    if (nowMin >= s.hours[i] * 60 + s.minute) {
+      _reloadDone[reloadSlotKey(now, s.hours[i])] = true;
+    }
+  }
+}
+
+async function checkScheduledReload() {
+  const cfg = CONFIG.autoReload || {};
+  if (cfg.enabled === false || _isReloading) return;
+  if (!_reloadDone) initScheduledReload();
+
+  const s = reloadSlotConfig();
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+
+  let dueHour = -1, slotKey = "";
+  for (let i = 0; i < s.hours.length; i++) {
+    const target = s.hours[i] * 60 + s.minute;
+    const late = nowMin - target;
+    if (late < 0 || late > s.catchUp) continue;       // 아직 이르거나, 너무 늦어 의미 없는 슬롯
+    const key = reloadSlotKey(now, s.hours[i]);
+    if (_reloadDone[key]) continue;
+    dueHour = s.hours[i];
+    slotKey = key;
+    break;
+  }
+  if (dueHour < 0) return;
+
+  _reloadDone[slotKey] = true;                        // 시간대별로 하루 한 번만
+  if (isAdminOpen()) return;                          // 관리자 입력 중이면 방해하지 않음
+
+  let lastSlot = "";
+  try { lastSlot = localStorage.getItem(SCHEDULED_RELOAD_KEY) || ""; } catch (e) {}
+  if (lastSlot === slotKey) return;                   // 새로고침 직후 재실행 방지
+
+  _isReloading = true;
+  try { localStorage.setItem(SCHEDULED_RELOAD_KEY, slotKey); } catch (e) {}
+  console.log("[AutoReload] 정기 새로고침 실행 (" + dueHour + "시 " + s.minute + "분) — 서버 정보 확인 및 동기화");
+  setSync("서버 정보 확인 및 정기 새로고침 중… (" + dueHour + "시)");
+
+  try {
+    // 새로고침 직전 서버 최신 정보 동기화
+    await loadFromServer();
+  } catch (e) {}
+
+  setTimeout(hardReload, 500);
+}
+
+// 구형 WebView 가 캐시된 문서를 되돌려 주는 것을 막기 위해 주소에 _r 값을 붙여 다시 연다.
+// 새로고침 후 사이니지 화면이 전체화면 발표 모드로 시작하도록 기본적으로 #display 해시를 적용한다.
+function hardReload(forcedHash) {
+  try {
+    try { localStorage.setItem("banner-board:displayMode", "1"); } catch (e) {}
+    var href = location.href;
+    var hash = forcedHash !== undefined ? forcedHash : (isAdminOpen() ? "#admin" : "#display");
+    var base = href.split("#")[0];
+    // 기존 _r 파라미터 깔끔하게 제거
+    base = base.replace(/([?&])_r=\d+(&|$)/, function (m, p1, p2) {
+      return p2 === "&" ? p1 : "";
+    }).replace(/[?&]$/, "");
+    var sep = base.indexOf("?") >= 0 ? "&" : "?";
+    var url = base + sep + "_r=" + Date.now() + hash;
+
+    // 1차: replace 시도
+    location.replace(url);
+
+    // 2차 폴백: 구형 브라우저에서 replace가 차단되거나 지연될 경우 href 대입
+    setTimeout(function () {
+      try { location.href = url; } catch (err) {}
+    }, 250);
+  } catch (e) {
+    try { localStorage.setItem("banner-board:displayMode", "1"); } catch (err) {}
+    try { location.reload(true); } catch (e2) { location.reload(); }
+  }
+}
+
+/* ---------- 게시 기간이 끝난 행사 자동 삭제 ----------
+   화면에서 빼는 데 그치지 않고 저장 데이터(이 브라우저 + 서버)에서도 지운다.
+   여러 화면이 동시에 켜져 있으므로 이 기기가 들고 있던 옛 목록을 그대로 올리면
+   그사이 관리자가 고친 내용을 덮어쓸 수 있다 → 서버 최신본을 받아 거기서만 지우고 올린다.
+   서버에 닿지 못하면 이 브라우저 저장본만 정리하고 서버는 건드리지 않는다. */
+function isExpired(e, now) {
+  return !!(e && e.endAt) && new Date(e.endAt).getTime() < now;
+}
+let _purging = false;
+let _purgeRetryAt = 0;   // 서버 저장 실패 시 잠시 쉼 (이미지 포함 수 MB 를 15초마다 재전송하지 않도록)
+async function purgeExpired() {
+  const now = Date.now();
+  if (_purging || _isReloading || isAdminOpen() || _pushTimer || now < _purgeRetryAt) return;
+  if (!rawEvents.some((e) => isExpired(e, now))) return;
+  _purging = true;
+  try {
+    let removed = 0;
+    let d = null;
+    try {
+      const r = await fetch(SERVER_URL, { cache: "no-store" });
+      if (r.ok) d = await r.json();
+    } catch (e) {}
+
+    if (d && Array.isArray(d.events) && authToken()) {
+      const kept = d.events.filter((e) => !isExpired(e, now));
+      removed = d.events.length - kept.length;
+      if (removed > 0) {
+        const payload = { events: kept, settings: d.settings || {} };
+        const r2 = await fetch(SERVER_URL, {
+          method: "PUT",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify(payload),
+        });
+        if (!r2.ok) { _purgeRetryAt = now + 10 * 60 * 1000; return; }   // 10분 뒤 다시 시도
+        _lastServerFingerprint = calcFingerprint(payload.events, payload.settings);
+        rawEvents = kept;
+      } else {
+        rawEvents = rawEvents.filter((e) => !isExpired(e, now));   // 다른 화면이 이미 지움
+      }
+    } else {
+      rawEvents = rawEvents.filter((e) => !isExpired(e, now));     // 오프라인·로그인 전: 로컬만 정리(서버는 읽을 때 자동 제외)
+    }
+
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(rawEvents)); } catch (e) {}
+    console.log("[AutoPurge] 게시 기간이 끝난 행사 정리 (서버 " + removed + "건)");
+    if (removed > 0) setSync("게시 기간이 끝난 행사 " + removed + "건 자동 삭제됨 · " + new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }));
+    renderAdminList();
+    rebuildKeepPosition();
+  } catch (e) {
+  } finally {
+    _purging = false;
+  }
+}
+
+let _msgTimer;
+function showMsg(t) {
+  const el = document.getElementById("adminMsg");
+  if (!el) return;
+  el.textContent = t || "";
+  clearTimeout(_msgTimer);
+  if (t) _msgTimer = setTimeout(() => { el.textContent = ""; }, 4000);
+}
+function seedToPlain(ev, i) {
+  return {
+    id: ev.id || "seed" + i,
+    title: ev.title || "",
+    category: ev.category || "",
+    tier: ev.tier || "normal",
+    pinned: !!ev.pinned,
+    eventStart: ev.eventStart ? new Date(ev.eventStart).toISOString() : null,
+    endAt: ev.endAt ? new Date(ev.endAt).toISOString() : null,
+    note: ev.note || "",
+    place: ev.place || "",
+    seconds: ev.seconds || null,
+    art: ev.art || PRESETS[0].css,
+    artRatio: ev.artRatio || null,
+    textColor: ev.textColor || "",
+    textStrokeColor: ev.textStrokeColor || "",
+  };
+}
+function toDTLocal(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function fromDTLocal(v) { return v ? new Date(v).toISOString() : null; }
+
+const _localEv = loadEvents();
+const hadLocalEvents = Array.isArray(_localEv) && _localEv.length > 0;
+let rawEvents = _localEv || EVENTS.map(seedToPlain);
+let list = [];
+let idx = 0;
+let playing = true;
+let manualPaused = false;
+let hovering = false;
+let displayMode = false;
+let slideStart = performance.now();
+let elapsedBeforePause = 0;
+let formArt = PRESETS[0].css;
+let formArtRatio = null;   // 업로드 사진의 가로/세로 비율 (그라디언트면 null)
+let formTextColor = "";    // 선택한 글자색 (기본값: 빈 문자열 = 흰색)
+let formTextStrokeColor = ""; // 선택한 글자 테두리색 (기본값: 빈 문자열 = 없음)
+
+
+/* =========================================================================
+   외부 연동 — 미세먼지(에어코리아) · 급식(나이스 교육정보 개방포털)
+   두 API 모두 CORS 를 허용하므로 브라우저에서 바로 호출합니다.
+   인증키는 settings 에만 저장되고 소스코드에는 들어가지 않습니다.
+   ========================================================================= */
+
+const AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
+const NEIS_BASE = "https://open.neis.go.kr/hub";
+
+function qs(o) {
+  const a = [];
+  for (const k in o) {
+    if (o[k] === undefined || o[k] === null || o[k] === "") continue;
+    a.push(encodeURIComponent(k) + "=" + encodeURIComponent(o[k]));
+  }
+  return a.join("&");
+}
+async function getJSON(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return await r.json();
+}
+
+/* ---------- 미세먼지 (Open-Meteo 대기질 · 인증키 없음) ---------- */
+
+// 초등학교 미세먼지 대응 매뉴얼 기준 (㎍/㎥)
+const PM10_CUT = [30, 80, 150];
+const PM25_CUT = [15, 35, 75];
+const AIR_GRADE = [
+  { label: "좋음",     color: "#3B82F6" },
+  { label: "보통",     color: "#22A06B" },
+  { label: "나쁨",     color: "#F5A623" },
+  { label: "매우나쁨", color: "#F0432E" },
+];
+function gradeOf(v, cuts) {
+  if (v === null || v === undefined || v === "" || isNaN(v)) return null;
+  const n = Number(v);
+  for (let i = 0; i < cuts.length; i++) if (n <= cuts[i]) return i;
+  return 3;
+}
+
+let airData = null;      // { region, time, pm10, pm25 }
+
+function setAirMsg(t) {
+  const el = document.getElementById("airMsg");
+  if (el) el.textContent = t || "";
+}
+
+async function fetchAir() {
+  if (!settings.showAir) { airData = null; renderAir(); return null; }
+  const j = await getJSON(AIR_URL + "?" + qs({
+    latitude: settings.airLat,
+    longitude: settings.airLon,
+    current: "pm10,pm2_5",
+    timezone: "Asia/Seoul",
+  }));
+  const c = j.current;
+  if (!c) throw new Error("측정값이 없습니다");
+  airData = {
+    region: settings.airRegion || "",
+    time: c.time || "",
+    pm10: c.pm10 === null || c.pm10 === undefined ? null : Math.round(c.pm10),
+    pm25: c.pm2_5 === null || c.pm2_5 === undefined ? null : Math.round(c.pm2_5),
+  };
+  renderAir();
+  return airData;
+}
+
+function chipHTML(label, value, gi) {
+  const g = AIR_GRADE[gi];
+  return '<span class="airchip" title="' + esc(label + " " + value + " ㎍/㎥ · " + g.label) + '">' +
+    '<span class="adot" style="background:' + g.color + '"></span>' +
+    '<span class="alab">' + esc(label) + '</span>' +
+    '<span class="aval">' + esc(String(value)) + '</span>' +
+    '<span class="agrade" style="color:' + g.color + '">' + esc(g.label) + '</span>' +
+    '</span>';
+}
+
+function renderAir() {
+  if (!airWrap) return;
+  if (!settings.showAir || !airData) { airWrap.innerHTML = ""; return; }
+  const g10 = gradeOf(airData.pm10, PM10_CUT);
+  const g25 = gradeOf(airData.pm25, PM25_CUT);
+  let h = "";
+  if (g10 !== null) h += chipHTML("미세", airData.pm10, g10);
+  if (g25 !== null) h += chipHTML("초미세", airData.pm25, g25);
+  airWrap.innerHTML = h;
+}
+
+async function refreshAir(loud) {
+  try {
+    const d = await fetchAir();
+    if (loud) setAirMsg(d ? ("불러옴 · " + (d.region || "") + " " + (d.time || "").replace("T", " ")) : "미세먼지 표시가 꺼져 있습니다.");
+  } catch (e) {
+    airData = null;
+    renderAir();
+    if (loud) setAirMsg("⚠ " + e.message);
+  }
+}
+
+/* ---------- 급식 ---------- */
+
+const MEAL_NAME = { "1": "조식", "2": "중식", "3": "석식" };
+let mealSlides = [];     // computeList 가 뒤에 붙이는 자동 슬라이드
+let mealDay = "";        // 마지막으로 불러온 날짜 (YYYYMMDD)
+
+function setMealMsg(t) {
+  const el = document.getElementById("mealMsg");
+  if (el) el.textContent = t || "";
+}
+function ymd(d) {
+  const p = (n) => String(n).padStart(2, "0");
+  return "" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
+}
+// "쌀밥 (1.5.6)<br/>미역국 (5.6)" -> ["쌀밥", "미역국"]
+function parseDish(raw) {
+  return String(raw || "")
+    .split(/<br\s*\/?>/i)
+    .map((x) => x.replace(/\([\d.\s]*\)/g, "").replace(/[\d.]+$/g, "").replace(/\*/g, "").trim())
+    .filter(Boolean);
+}
+
+async function fetchMeal() {
+  mealSlides = [];
+  // 인증키는 선택 사항 — 비워 두면 나이스 공용 한도로 조회된다
+  if (!settings.showMeal || !settings.atptCode || !settings.neisSchoolCode) return [];
+  const day = ymd(new Date());
+  mealDay = day;
+  const url = NEIS_BASE + "/mealServiceDietInfo?" + qs({
+    KEY: settings.neisKey, Type: "json", pIndex: 1, pSize: 10,
+    ATPT_OFCDC_SC_CODE: settings.atptCode,
+    SD_SCHUL_CODE: settings.neisSchoolCode,
+    MLSV_YMD: day,
+  });
+  const j = await getJSON(url);
+  if (j.RESULT && j.RESULT.CODE && j.RESULT.CODE !== "INFO-000") {
+    if (j.RESULT.CODE === "INFO-200") return [];      // 오늘 급식 없음 (주말·방학)
+    throw new Error(j.RESULT.MESSAGE || j.RESULT.CODE);
+  }
+  const rows = ((j.mealServiceDietInfo || [])[1] || {}).row || [];
+  mealSlides = rows.map((r, i) => {
+    const dishes = parseDish(r.DDISH_NM);
+    const kcal = String(r.CAL_INFO || "").trim();
+    const name = MEAL_NAME[String(r.MMEAL_SC_CODE)] || String(r.MMEAL_SC_NM || "급식").trim();
+    return {
+      id: "_meal" + day + "_" + (r.MMEAL_SC_CODE || i),
+      _kind: "meal",
+      title: "오늘의 급식 · " + name,
+      category: "급식",
+      tier: "normal",
+      note: kcal,
+      seconds: 12,
+      dishes: dishes,
+      kcal: kcal,
+      art: PRESETS[4].css,
+    };
+  }).filter((m) => m.dishes.length);
+  return mealSlides;
+}
+
+function mealSig() { return mealSlides.map((m) => m.id + "|" + m.dishes.join(",")).join("//"); }
+
+async function refreshMeal(loud) {
+  const before = mealSig();
+  try {
+    await fetchMeal();
+    if (loud) setMealMsg(mealSlides.length ? (mealSlides.length + "건을 불러왔습니다.") : "오늘은 급식 정보가 없습니다.");
+  } catch (e) {
+    mealSlides = [];
+    if (loud) setMealMsg("⚠ " + e.message);
+  }
+  if (before !== mealSig()) rebuildKeepPosition();
+}
+
+async function searchSchool() {
+  const q = (fSchoolQ.value || "").trim();
+  if (!q) { setMealMsg("학교 이름을 입력해 주세요."); return; }
+  setMealMsg("찾는 중…");
+  try {
+    const j = await getJSON(NEIS_BASE + "/schoolInfo?" +
+      qs({ KEY: settings.neisKey, Type: "json", pIndex: 1, pSize: 30, SCHUL_NM: q }));
+    if (j.RESULT && j.RESULT.CODE && j.RESULT.CODE !== "INFO-000") {
+      setMealMsg(j.RESULT.CODE === "INFO-200" ? "검색 결과가 없습니다." : ("⚠ " + (j.RESULT.MESSAGE || j.RESULT.CODE)));
+      return;
+    }
+    const rows = ((j.schoolInfo || [])[1] || {}).row || [];
+    fSchoolPick.innerHTML = '<option value="">— ' + rows.length + '개 중 선택 —</option>' +
+      rows.map((r) => '<option value="' + esc(r.ATPT_OFCDC_SC_CODE + "|" + r.SD_SCHUL_CODE + "|" + r.SCHUL_NM) + '">' +
+        esc(r.SCHUL_NM + " (" + (r.ATPT_OFCDC_SC_NM || "") + ")") + '</option>').join("");
+    setMealMsg(rows.length + "개를 찾았습니다. 아래 목록에서 학교를 고르세요.");
+  } catch (e) {
+    setMealMsg("⚠ " + e.message);
+  }
+}
+
+/* ---------- 자동 슬라이드가 바뀌면 현재 위치를 지키며 다시 그리기 ---------- */
+function rebuildKeepPosition() {
+  const curId = (list[idx] || {}).id;
+  computeList();
+  buildSlides();
+  const has = list.length > 0;
+  emptyEl.hidden = has;
+  document.getElementById("chrome").style.display = has ? "" : "none";
+  footerEl.style.display = has ? "" : "none";
+  document.querySelector(".progress").style.display = has ? "" : "none";
+  let k = 0;
+  for (let i = 0; i < list.length; i++) if (list[i].id === curId) { k = i; break; }
+  idx = 0;
+  if (has) show(k, true);
+  syncPlay();
+}
+
+function computeList() {
+  const now = Date.now();
+  list = rawEvents
+    .filter((e) => !e.endAt || new Date(e.endAt).getTime() >= now)
+    .slice()
+    .sort((a, b) =>
+      (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) ||
+      (TIER[a.tier] || TIER.normal).rank - (TIER[b.tier] || TIER.normal).rank ||
+      (a.eventStart ? new Date(a.eventStart).getTime() : 8.64e15) -
+      (b.eventStart ? new Date(b.eventStart).getTime() : 8.64e15)
+    );
+  // 오늘의 급식은 행사 뒤에 자동으로 덧붙인다 (저장되지 않는 임시 슬라이드)
+  if (settings.showMeal && mealSlides.length) list = list.concat(mealSlides);
+}
+
+function durMs(i) { return (((list[i] || 0).seconds) || CONFIG.slideSeconds) * 1000; }
+
+function buildSlides() {
+  slidesEl.innerHTML = "";
+  dotsEl.innerHTML = "";
+  tickerTrack.innerHTML = "";
+  footNext.style.display = "";
+  const fdiv = document.querySelector(".foot-div");
+  if (fdiv) fdiv.style.display = "";
+
+  list.forEach((ev, i) => {
+    const t = TIER[ev.tier] || TIER.normal;
+    const li = document.createElement("li");
+    li.className = "slide";
+    li.setAttribute("role", "group");
+    li.setAttribute("aria-roledescription", "슬라이드");
+    li.setAttribute("aria-label", `${i + 1} / ${list.length}. ${String(ev.title).replace(/\s*\n\s*/g, " ")}`);
+    li.setAttribute("aria-hidden", "true");
+
+    const when = ev.eventStart ? fmtWhen(ev.eventStart) : "";
+    if (ev._kind === "meal") {
+      li.innerHTML = `
+        <div class="slide-art"></div>
+        <div class="slide-watermark" aria-hidden="true">급식</div>
+        <div class="slide-body">
+          <div class="slide-meta">
+            <span class="chip">🍚 급식</span>
+            <span class="tier normal"><span class="ico" aria-hidden="true">●</span>오늘</span>
+          </div>
+          <h2 class="slide-title">${esc(ev.title)}</h2>
+          <ul class="meal-list">${ev.dishes.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>
+          <div class="slide-when">
+            <span class="slide-dday">오늘</span>
+            ${ev.kcal ? `<span class="meal-kcal">${esc(ev.kcal)}</span>` : ""}
+          </div>
+        </div>`;
+      const bgm = ev.art || PRESETS[4].css;
+      const artm = li.querySelector(".slide-art");
+      if (artm) artm.style.backgroundImage = bgm;
+      tintSlide(li, ev);
+      slidesEl.appendChild(li);
+      const dotm = document.createElement("button");
+      dotm.type = "button";
+      dotm.className = "dot";
+      dotm.setAttribute("aria-label", `${i + 1}번째 슬라이드로 이동`);
+      dotm.addEventListener("click", () => { show(i); poke(); });
+      dotsEl.appendChild(dotm);
+      return;
+    }
+    li.innerHTML = `
+      <div class="slide-art"></div>
+      <div class="slide-watermark" aria-hidden="true">${esc(ev.category || "")}</div>
+      <div class="slide-body">
+        <div class="slide-meta">
+          ${ev.category ? `<span class="chip">${esc(ev.category)}</span>` : ""}
+          <span class="tier ${ev.tier}"><span class="ico" aria-hidden="true">${t.icon}</span>${t.label}</span>
+          ${ev.pinned ? `<span class="chip">📌 고정</span>` : ""}
+        </div>
+        <h2 class="slide-title">${esc(ev.title).replace(/\n/g, "<br>")}</h2>
+        <div class="slide-when">
+          <span class="slide-dday">${esc(ddayLabel(ev))}</span>
+          ${when ? `<span>${esc(when)}</span>` : ""}
+        </div>
+      </div>`;
+    const titleEl = li.querySelector(".slide-title");
+    if (titleEl) {
+      applyTextStyle(titleEl, ev.textColor, ev.textStrokeColor);
+    }
+    // background-image 만 지정 (background 단축속성은 CSS 의 background-size:contain/cover 를
+    // auto 로 덮어써서 모바일에서 이미지가 잘리는 원인이 됨)
+    const bg = ev.art || PRESETS[0].css;
+    const art = li.querySelector(".slide-art");
+    if (art) art.style.backgroundImage = bg;
+    fitSlideArt(li, ev);
+    tintSlide(li, ev);
+    slidesEl.appendChild(li);
+
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "dot";
+    dot.setAttribute("aria-label", `${i + 1}번째 슬라이드로 이동`);
+    dot.addEventListener("click", () => { show(i); poke(); });
+    dotsEl.appendChild(dot);
+  });
+
+  // 하단 사이니지 티커: 전체 행사 요약을 흐르게
+  const items = list.map((ev) => {
+    const t = TIER[ev.tier] || TIER.normal;
+    if (ev._kind === "meal") {
+      return `<span class="tick"><span class="sq" style="background:${t.color}"></span>` +
+             `<span class="dday">🍚 ${esc(ev.title.replace("오늘의 급식 · ", ""))}</span>` +
+             `${esc(ev.dishes.join(" · "))}</span>`;
+    }
+    return `<span class="tick"><span class="sq" style="background:${t.color}"></span>` +
+           `<span class="dday">${esc(ddayLabel(ev))}</span>${esc(ev.title).replace(/\n/g, " ")}</span>`;
+  }).join("");
+  tickerTrack.innerHTML = items + items;
+  tickerTrack.style.setProperty("--marq", Math.max(22, list.length * 7) + "s");
+
+  if (list.length < 2) {
+    footNext.style.display = "none";
+    const d2 = document.querySelector(".foot-div");
+    if (d2) d2.style.display = "none";
+  }
+}
+
+function applyData() {
+  computeList();
+  const has = list.length > 0;
+  emptyEl.hidden = has;
+  document.getElementById("chrome").style.display = has ? "" : "none";
+  footerEl.style.display = has ? "" : "none";
+  document.querySelector(".progress").style.display = has ? "" : "none";
+  buildSlides();
+  idx = 0;
+  if (has) show(0, true);
+  syncPlay();
+}
+
+// HTMLCollection 을 배열로 (구형 브라우저는 스프레드가 불안정)
+const toArr = (c) => Array.prototype.slice.call(c);
+const slides = () => toArr(slidesEl.children);
+const dots = () => toArr(dotsEl.children);
+
+/* ---------- 사진을 화면에 맞춤 (비율 차이가 크면 잘리지 않게 contain) ---------- */
+function applyFit(li, ratio) {
+  const vr = window.innerWidth / Math.max(1, window.innerHeight);
+  // 로그 비율 거리 0.30(약 1.35배) 이상 차이나면 전체가 보이도록 contain
+  const useContain = ratio > 0 && Math.abs(Math.log(ratio / vr)) > 0.30;
+  li.classList.toggle("fit-contain", useContain);
+}
+const _ratioCache = {};
+function fitSlideArt(li, ev) {
+  if (ev.artRatio > 0) { applyFit(li, ev.artRatio); return; }
+  const m = /url\(\s*['"]?(.*?)['"]?\s*\)/i.exec(ev.art || "");
+  if (!m) { li.classList.remove("fit-contain"); return; }   // 그라디언트 → 항상 채움
+  const src = m[1];
+  if (_ratioCache[src] > 0) { ev.artRatio = _ratioCache[src]; applyFit(li, ev.artRatio); return; }
+  const im = new Image();
+  im.onload = () => {
+    const r = im.naturalWidth / Math.max(1, im.naturalHeight);
+    _ratioCache[src] = r;
+    ev.artRatio = r;
+    applyFit(li, r);
+  };
+  im.onerror = () => li.classList.remove("fit-contain");
+  im.src = src;
+}
+function refitAll() {
+  slides().forEach((li, i) => { if (list[i]) fitSlideArt(li, list[i]); });
+}
+
+/* ---------- 레터박스 색 — 사진 평균색을 어둡게 깔아 남는 여백을 자연스럽게 ----------
+   사진(contain)이 화면을 다 못 채울 때 생기는 여백을 메운다. 화면에 그려지는 사진
+   레이어는 .slide-art 하나뿐이라 어떤 엔진에서도 겹쳐 보일 수 없다. */
+const _tintCache = {};
+function tintSlide(li, ev) {
+  const m = /url\(\s*['"]?(.*?)['"]?\s*\)/i.exec(ev.art || "");
+  if (!m) { li.style.backgroundColor = ""; return; }   // 그라디언트 → 여백 자체가 없음
+  const src = m[1];
+  const cached = ev.artTint || _tintCache[src];
+  if (cached) { ev.artTint = cached; li.style.backgroundColor = cached; return; }
+
+  const im = new Image();
+  let done = false;
+  const give = (c) => {
+    if (done) return;
+    done = true;
+    if (!c) return;
+    _tintCache[src] = c;
+    ev.artTint = c;
+    li.style.backgroundColor = c;
+  };
+  setTimeout(() => give(null), 4000);   // 구형 기기에서 영영 안 끝나는 경우 대비
+  im.onload = () => {
+    try {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 8;
+      const cx = cv.getContext("2d");
+      cx.drawImage(im, 0, 0, 8, 8);
+      const d = cx.getImageData(0, 0, 8, 8).data;
+      let r = 0, g = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+      const n = d.length / 4, k = 0.42;   // 글자가 읽히도록 충분히 어둡게
+      give("rgb(" + Math.round(r / n * k) + "," + Math.round(g / n * k) + "," + Math.round(b / n * k) + ")");
+    } catch (e) { give(null); }           // 캔버스 오염(외부 도메인 사진) → 기본 배경 유지
+  };
+  im.onerror = () => give(null);
+  im.src = src;
+}
+let _fitTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(_fitTimer);
+  _fitTimer = setTimeout(refitAll, 150);
+});
+window.addEventListener("orientationchange", () => setTimeout(refitAll, 250));
+
+function show(i, resetTimer = true) {
+  const n = list.length;
+  idx = ((i % n) + n) % n;
+
+  slides().forEach((s, k) => {
+    const on = k === idx;
+    s.classList.toggle("is-active", on);
+    s.setAttribute("aria-hidden", on ? "false" : "true");
+  });
+  dots().forEach((d, k) => d.classList.toggle("on", k === idx));
+
+  counterEl.textContent =
+    String(idx + 1).padStart(2, "0") + " / " + String(n).padStart(2, "0");
+  document.documentElement.style.setProperty("--dur", (durMs(idx) / 1000) + "s");
+  progFill.style.background = (TIER[list[idx].tier] || TIER.normal).color;
+  statusEl.textContent = `슬라이드 ${idx + 1} / ${n}. ${list[idx].title}`;
+
+  if (n > 1) {
+    const nx = list[(idx + 1) % n];
+    footNext.innerHTML = `<span class="k">다음</span> ` +
+      (nx.category ? `<b>[${esc(nx.category)}]</b> ` : "") + esc(nx.title).replace(/\n/g, " ");
+  }
+
+  if (resetTimer) {
+    elapsedBeforePause = 0;
+    slideStart = performance.now();
+    progFill.style.width = "0%";
+  }
+}
+
+function next() { show(idx + 1); }
+function prev() { show(idx - 1); }
+
+function syncPlay() {
+  const shouldPlay = !manualPaused && !hovering && !document.hidden && list.length > 1;
+  if (shouldPlay && !playing) {
+    playing = true;
+    slideStart = performance.now();
+  } else if (!shouldPlay && playing) {
+    playing = false;
+    elapsedBeforePause += performance.now() - slideStart;
+  }
+  stage.classList.toggle("paused", manualPaused && !adminEl.classList.contains("open"));
+  playBtn.setAttribute("aria-pressed", String(manualPaused));
+  playBtn.querySelector(".lbl").textContent = manualPaused ? "재생" : "일시정지";
+  playBtn.querySelector(".ico").textContent = manualPaused ? "▶" : "❙❙";
+}
+
+function loop(t) {
+  requestAnimationFrame(loop);
+  if (!playing || list.length < 2) return;
+  const d = durMs(idx);
+  const elapsed = elapsedBeforePause + (t - slideStart);
+  progFill.style.width = Math.min(elapsed / d, 1) * 100 + "%";
+  if (elapsed >= d) next();
+}
+
+/* ---------- 발표 모드 / 전체화면 (구형 삼성 인터넷: webkit/moz/ms 접두사 및 제스처 대응) ---------- */
+function fsElement() {
+  return document.fullscreenElement ||
+         document.webkitFullscreenElement ||
+         document.webkitCurrentFullScreenElement ||
+         document.mozFullScreenElement ||
+         document.msFullscreenElement ||
+         ((document.webkitIsFullScreen || document.fullScreen || document.mozFullScreen) ? (document.fullscreenElement || document.body || document.documentElement) : null);
+}
+
+function requestFS(el) {
+  if (!el) el = document.documentElement;
+  var fn = el.requestFullscreen ||
+           el.webkitRequestFullscreen ||
+           el.webkitRequestFullScreen ||
+           el.mozRequestFullScreen ||
+           el.msRequestFullscreen;
+  if (!fn) {
+    if (el !== document.body && document.body) {
+      fn = document.body.requestFullscreen ||
+           document.body.webkitRequestFullscreen ||
+           document.body.webkitRequestFullScreen;
+      if (fn) {
+        try {
+          var p0 = fn.call(document.body);
+          if (p0 && typeof p0.catch === "function") p0.catch(function () {});
+        } catch (e0) {}
+      }
+    }
+    return;
+  }
+  try {
+    var p = fn.call(el);
+    if (p && typeof p.catch === "function") p.catch(function () {});
+  } catch (e) {
+    if (el !== document.body && document.body) {
+      try {
+        var fn2 = document.body.requestFullscreen || document.body.webkitRequestFullscreen || document.body.webkitRequestFullScreen;
+        if (fn2) {
+          var p2 = fn2.call(document.body);
+          if (p2 && typeof p2.catch === "function") p2.catch(function () {});
+        }
+      } catch (err2) {}
+    }
+  }
+}
+
+function exitFS() {
+  var fn = document.exitFullscreen ||
+           document.webkitExitFullscreen ||
+           document.webkitCancelFullScreen ||
+           document.mozCancelFullScreen ||
+           document.msExitFullscreen;
+  if (!fn) return;
+  try { fn.call(document); } catch (e) {}
+}
+
+const DISPLAY_STORAGE_KEY = "banner-board:displayMode";
+
+function updateFsState() {
+  var fs = !!fsElement();
+  stage.classList.toggle("is-fullscreen", fs);
+  if (fsBtn) {
+    var lbl = fsBtn.querySelector(".lbl");
+    if (lbl) lbl.textContent = fs ? "전체화면 종료" : "전체화면";
+  }
+}
+
+// 새로고침 직후에는 사용자 제스처가 없어 브라우저가 전체화면 요청을 거부할 수 있다.
+// 안내 문구를 띄우는 대신 조용히 몇 번 더 시도하고, 그래도 안 되면 첫 터치/클릭 때
+// ensureFullscreenOnGesture 가 자동으로 전체화면으로 넘긴다.
+var _autoFsTimer = null;
+function stopAutoFullscreen() {
+  if (_autoFsTimer) { clearInterval(_autoFsTimer); _autoFsTimer = null; }
+}
+function startAutoFullscreen() {
+  stopAutoFullscreen();
+  var tries = 0;
+  _autoFsTimer = setInterval(function () {
+    tries++;
+    if (!displayMode || fsElement() || tries > 5) { stopAutoFullscreen(); return; }
+    requestFS(document.documentElement);
+  }, 1200);
+}
+
+function setDisplay(on) {
+  displayMode = !!on;
+  stage.classList.toggle("display", displayMode);
+  displayBtn.setAttribute("aria-pressed", String(displayMode));
+  displayBtn.querySelector(".lbl").textContent = displayMode ? "발표 모드 종료" : "발표 모드";
+  hovering = false;
+  try { localStorage.setItem(DISPLAY_STORAGE_KEY, displayMode ? "1" : "0"); } catch (e) {}
+  syncPlay();
+  updateFsState();
+  if (displayMode && !fsElement()) {
+    requestFS(document.documentElement);
+    startAutoFullscreen();
+  } else {
+    stopAutoFullscreen();
+  }
+}
+
+function toggleFS() {
+  if (!fsElement()) requestFS(document.documentElement);
+  else exitFS();
+}
+
+function onFsChange() {
+  updateFsState();
+  if (fsElement()) stopAutoFullscreen();
+}
+document.addEventListener("fullscreenchange", onFsChange);
+document.addEventListener("webkitfullscreenchange", onFsChange);
+document.addEventListener("mozfullscreenchange", onFsChange);
+document.addEventListener("MSFullscreenChange", onFsChange);
+
+// 사용자 제스처(터치/클릭/키) 시 발표 모드이면 OS 전체화면 자동 연계
+// 구형 삼성 브라우저(Android 6~8)는 터치(touchstart/touchend/click) 시에만 풀스크린 API가 승인됨
+function ensureFullscreenOnGesture(e) {
+  if (e && e.target && e.target.closest && e.target.closest("#admin, .toolbar, #adminBackdrop")) {
+    return;
+  }
+  if (displayMode && !fsElement()) {
+    requestFS(document.documentElement);
+  }
+}
+
+var GESTURE_EVENTS = ["touchstart", "touchend", "click", "pointerdown", "mousedown", "keydown"];
+for (var gi = 0; gi < GESTURE_EVENTS.length; gi++) {
+  document.addEventListener(GESTURE_EVENTS[gi], ensureFullscreenOnGesture, { passive: true });
+}
+
+const exitHintEl = document.getElementById("exitHint");
+if (exitHintEl) exitHintEl.addEventListener("click", () => setDisplay(false));
+
+/* ---------- 조작 UI 자동 숨김 ---------- */
+let idleTimer;
+function poke() {
+  stage.classList.remove("idle");
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (!isAdminOpen()) stage.classList.add("idle");
+  }, 3500);
+}
+
+/* ---------- 입력(관리자) 화면 ---------- */
+function isAdminOpen() { return adminEl.classList.contains("open"); }
+
+function setAdmin(on) {
+  adminEl.classList.toggle("open", on);
+  adminBackdrop.classList.toggle("open", on);
+  adminEl.setAttribute("aria-hidden", String(!on));
+  stage.classList.toggle("admin-open", on);
+  if (on) stage.classList.remove("idle");
+  hovering = false;
+  manualPaused = !!on;           // 입력 중에는 슬라이드 정지, 닫으면 다시 재생
+  syncPlay();
+  if (on) {
+    renderAdminList();
+    if (!refreshGate()) setTimeout(() => { try { fTitle.focus(); } catch (e) {} }, 60);
+  } else {
+    if (adminBtn) { try { adminBtn.focus(); } catch (e) {} }
+    poke();
+  }
+}
+
+/* ---------- 회원가입 · 로그인 화면 ---------- */
+const authStatusEl = document.getElementById("authStatus");
+const tabLogin = document.getElementById("tabLogin");
+const tabSignup = document.getElementById("tabSignup");
+const loginForm = document.getElementById("loginForm");
+const signupForm = document.getElementById("signupForm");
+const sCodeWrap = document.getElementById("sCodeWrap");
+const acctWho = document.getElementById("acctWho");
+const adminOnly = document.getElementById("adminOnly");
+const memberListEl = document.getElementById("memberList");
+const codeStateEl = document.getElementById("codeState");
+
+function setAuthTab(which) {
+  const signup = which === "signup";
+  tabLogin.classList.toggle("on", !signup);
+  tabSignup.classList.toggle("on", signup);
+  tabLogin.setAttribute("aria-selected", String(!signup));
+  tabSignup.setAttribute("aria-selected", String(signup));
+  loginForm.hidden = signup;
+  signupForm.hidden = !signup;
+  gateErr.textContent = "";
+  const first = signup ? document.getElementById("sName") : document.getElementById("lId");
+  setTimeout(() => { try { first.focus(); } catch (e) {} }, 60);
+}
+tabLogin.addEventListener("click", () => setAuthTab("login"));
+tabSignup.addEventListener("click", () => setAuthTab("signup"));
+
+function setAuthStatus(t, ok) {
+  authStatusEl.textContent = t || "";
+  authStatusEl.classList.toggle("ok", !!ok);
+}
+async function loadAuthStatus() {
+  setAuthStatus("서버 확인 중…", true);
+  try {
+    const s = await authApi({ action: "status" });
+    if (!s.store) {
+      setAuthStatus("⚠ 저장소(Upstash Redis)가 아직 연결되지 않았습니다. 설치 안내 3단계를 먼저 해 주세요.");
+      sCodeWrap.hidden = true;
+      return;
+    }
+    if (!s.hasUsers) {
+      setAuthStatus("아직 가입한 사람이 없습니다. 지금 가입하면 이 전광판의 관리자가 됩니다.");
+      sCodeWrap.hidden = !s.firstNeedsCode;
+      setAuthTab("signup");
+    } else {
+      setAuthStatus(s.signupOpen ? "" : "새 회원가입은 관리자가 가입 코드를 정한 뒤에 할 수 있습니다.", true);
+      sCodeWrap.hidden = false;
+    }
+  } catch (e) {
+    setAuthStatus("⚠ 서버(API)에 연결할 수 없습니다. Vercel 에 배포한 주소에서 열어 주세요.");
+  }
+}
+
+function refreshGate() {
+  const locked = !authToken();
+  adminEl.classList.toggle("locked", locked);
+  if (locked) {
+    gateErr.textContent = "";
+    document.getElementById("lPw").value = "";
+    loadAuthStatus();
+    setTimeout(() => { try { (loginForm.hidden ? document.getElementById("sName") : document.getElementById("lId")).focus(); } catch (e) {} }, 60);
+  } else {
+    renderAccount();
+    // 저장된 로그인이 아직 유효한지 조용히 확인
+    authApi({ action: "me" }).then((j) => {
+      if (j && j.user && auth) { auth.user = j.user; setAuth(auth); }
+    }).catch((e) => { if (e.status === 401) authExpired(); });
+  }
+  return locked;
+}
+
+async function afterLogin(msg) {
+  adminEl.classList.remove("locked");
+  gateErr.textContent = "";
+  renderAccount();
+  // 로그인 직후 서버의 최신 내용으로 맞춘 뒤 편집 시작
+  await loadFromServer();
+  applySettings();
+  fillSettingsForm();
+  renderAdminList();
+  applyData();
+  showAcctMsg(msg);
+  setTimeout(() => { try { fTitle.focus(); } catch (e) {} }, 60);
+}
+
+loginForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  gateErr.textContent = "";
+  const btn = loginForm.querySelector("button[type=submit]");
+  btn.disabled = true;
+  try {
+    const j = await authApi({
+      action: "login",
+      id: document.getElementById("lId").value.trim(),
+      pw: document.getElementById("lPw").value,
+    });
+    setAuth({ token: j.token, user: j.user });
+    document.getElementById("lPw").value = "";
+    await afterLogin(j.user.name + " 님, 로그인되었습니다.");
+  } catch (err) {
+    gateErr.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+signupForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  gateErr.textContent = "";
+  const pw = document.getElementById("sPw").value;
+  if (pw !== document.getElementById("sPw2").value) { gateErr.textContent = "비밀번호 확인이 일치하지 않습니다."; return; }
+  const btn = signupForm.querySelector("button[type=submit]");
+  btn.disabled = true;
+  try {
+    const j = await authApi({
+      action: "signup",
+      name: document.getElementById("sName").value.trim(),
+      id: document.getElementById("sId").value.trim(),
+      pw: pw,
+      code: document.getElementById("sCode").value.trim(),
+    });
+    setAuth({ token: j.token, user: j.user });
+    signupForm.reset();
+    await afterLogin(j.user.role === "admin"
+      ? "가입 완료! 관리자 계정입니다. 아래 '회원 관리'에서 가입 코드를 정해 다른 선생님과 공유하세요."
+      : "가입 완료! 이제 행사를 입력할 수 있습니다.");
+  } catch (err) {
+    gateErr.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ---------- 내 계정 · 회원 관리 ---------- */
+let _acctTimer;
+function showAcctMsg(t) {
+  const el = document.getElementById("acctMsg");
+  el.textContent = t || "";
+  clearTimeout(_acctTimer);
+  if (t) _acctTimer = setTimeout(() => { el.textContent = ""; }, 6000);
+}
+function renderAccount() {
+  const u = auth && auth.user;
+  if (!u) { acctWho.textContent = ""; adminOnly.hidden = true; return; }
+  acctWho.innerHTML = "<b>" + esc(u.name) + "</b> (" + esc(u.id) + ")" +
+    '<span class="acct-role">' + (u.role === "admin" ? "관리자" : "편집자") + "</span>";
+  adminOnly.hidden = u.role !== "admin";
+  if (u.role === "admin" && isAdminOpen()) loadMembers();
+}
+async function loadMembers() {
+  try {
+    const j = await authApi({ action: "members" });
+    codeStateEl.textContent = j.hasCode
+      ? "가입 코드가 정해져 있습니다(보안을 위해 내용은 표시하지 않습니다). 바꾸려면 새로 입력하세요."
+      : "가입 코드가 없어 지금은 새 회원가입이 막혀 있습니다.";
+    memberListEl.innerHTML = "";
+    const h = document.createElement("h3");
+    h.textContent = "회원 " + j.members.length + "명";
+    h.className = "setbox-h";
+    memberListEl.appendChild(h);
+    j.members.forEach((m) => {
+      const row = document.createElement("div");
+      row.className = "arow";
+      row.innerHTML = '<span class="bar" style="background:' + (m.role === "admin" ? "var(--urgent)" : "var(--normal)") + '"></span>' +
+        '<span class="at"><b>' + esc(m.name) + "</b><span>" + esc(m.id) + " · " + (m.role === "admin" ? "관리자" : "편집자") + "</span></span>";
+      if (!auth || m.id !== auth.user.id) {
+        const roleBtn = document.createElement("button");
+        roleBtn.type = "button";
+        roleBtn.textContent = m.role === "admin" ? "편집자로" : "관리자로";
+        roleBtn.addEventListener("click", async () => {
+          try { await authApi({ action: "role", id: m.id, role: m.role === "admin" ? "editor" : "admin" }); loadMembers(); }
+          catch (err) { showAcctMsg(err.message); }
+        });
+        const del = document.createElement("button");
+        del.type = "button";
+        del.textContent = "삭제";
+        del.addEventListener("click", async () => {
+          if (del.dataset.armed !== "1") {
+            del.dataset.armed = "1"; del.textContent = "한 번 더 눌러 삭제"; del.classList.add("danger");
+            setTimeout(() => { del.dataset.armed = ""; del.textContent = "삭제"; del.classList.remove("danger"); }, 3000);
+            return;
+          }
+          try { await authApi({ action: "delete", id: m.id }); showAcctMsg(m.name + " 회원을 삭제했습니다."); loadMembers(); }
+          catch (err) { showAcctMsg(err.message); }
+        });
+        row.append(roleBtn, del);
+      }
+      memberListEl.appendChild(row);
+    });
+  } catch (e) {
+    if (e.status === 401) authExpired(); else showAcctMsg(e.message);
+  }
+}
+document.getElementById("logoutBtn").addEventListener("click", () => {
+  setAuth(null);
+  refreshGate();
+  setAuthTab("login");
+});
+document.getElementById("codeSave").addEventListener("click", async () => {
+  const el = document.getElementById("fCode");
+  const code = el.value.trim();
+  if (code.length < 4) { showAcctMsg("가입 코드는 4자 이상으로 입력하세요."); el.focus(); return; }
+  try { await authApi({ action: "setcode", code: code }); el.value = ""; showAcctMsg("가입 코드를 저장했습니다. 다른 선생님께 이 코드를 알려 주세요."); loadMembers(); }
+  catch (e) { showAcctMsg(e.message); }
+});
+document.getElementById("codeClear").addEventListener("click", async () => {
+  try { await authApi({ action: "setcode", code: "" }); showAcctMsg("가입 코드를 지웠습니다. 이제 새 회원가입이 막힙니다."); loadMembers(); }
+  catch (e) { showAcctMsg(e.message); }
+});
+document.getElementById("pwSave").addEventListener("click", async () => {
+  const o = document.getElementById("pwOld"), n = document.getElementById("pwNew");
+  try { await authApi({ action: "passwd", old: o.value, pw: n.value }); o.value = ""; n.value = ""; showAcctMsg("비밀번호를 바꿨습니다."); }
+  catch (e) { showAcctMsg(e.message); }
+});
+
+function buildSwatches() {
+  swatchesEl.innerHTML = "";
+  PRESETS.forEach((p, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "swatch";
+    b.style.background = p.css;
+    b.title = p.name;
+    b.setAttribute("aria-label", "배경색 " + p.name);
+    b.addEventListener("click", () => {
+      formArt = p.css;
+      formArtRatio = null;
+      fImage.value = "";
+      selSwatch(i);
+      updateThumb();
+    });
+    swatchesEl.appendChild(b);
+  });
+}
+function selSwatch(i) {
+  toArr(swatchesEl.children).forEach((c, k) => c.classList.toggle("sel", k === i));
+}
+function isDarkColor(hexOrRgb) {
+  if (!hexOrRgb) return false;
+  let r = 255, g = 255, b = 255;
+  const h = String(hexOrRgb).trim();
+  if (h.indexOf("#") === 0) {
+    const hex = h.slice(1);
+    if (hex.length === 3) {
+      r = parseInt(hex[0] + hex[0], 16);
+      g = parseInt(hex[1] + hex[1], 16);
+      b = parseInt(hex[2] + hex[2], 16);
+    } else if (hex.length >= 6) {
+      r = parseInt(hex.slice(0, 2), 16);
+      g = parseInt(hex.slice(2, 4), 16);
+      b = parseInt(hex.slice(4, 6), 16);
+    }
+  } else if (h.indexOf("rgb") === 0) {
+    const parts = h.match(/\d+/g);
+    if (parts && parts.length >= 3) {
+      r = Number(parts[0]); g = Number(parts[1]); b = Number(parts[2]);
+    }
+  }
+  const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+  return yiq < 128;
+}
+
+function applyTextStyle(el, textColor, textStrokeColor) {
+  if (!el) return;
+  const tc = textColor || "#ffffff";
+  const sc = textStrokeColor || "";
+  el.style.color = tc;
+
+  if (sc) {
+    el.style.webkitTextStroke = "2px " + sc;
+    el.style.paintOrder = "stroke fill";
+    el.style.textShadow =
+      "-1.5px -1.5px 0 " + sc + ", " +
+       "1.5px -1.5px 0 " + sc + ", " +
+      "-1.5px  1.5px 0 " + sc + ", " +
+       "1.5px  1.5px 0 " + sc + ", " +
+       "0 -2px 0 " + sc + ", " +
+       "0  2px 0 " + sc + ", " +
+      "-2px 0 0 " + sc + ", " +
+       "2px 0 0 " + sc + ", " +
+       "0 2px 20px rgba(0, 0, 0, 0.4)";
+  } else {
+    el.style.webkitTextStroke = "";
+    el.style.paintOrder = "";
+    if (tc && isDarkColor(tc)) {
+      el.style.textShadow = "0 2px 25px rgba(255, 255, 255, .7), 0 0 4px rgba(255, 255, 255, .9)";
+    } else {
+      el.style.textShadow = "0 2px 30px rgba(0, 0, 0, .45)";
+    }
+  }
+}
+
+function buildTextColorSwatches() {
+  if (!textColorSwatchesEl) return;
+  textColorSwatchesEl.innerHTML = "";
+  TEXT_COLORS.forEach((t) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "swatch";
+    b.style.backgroundColor = t.color;
+    b.title = t.name;
+    b.setAttribute("aria-label", "글자색 " + t.name);
+    b.addEventListener("click", () => {
+      formTextColor = t.color;
+      if (fTextColorCustom) fTextColorCustom.value = t.color;
+      selTextColorSwatch(t.color);
+      updateThumb();
+    });
+    textColorSwatchesEl.appendChild(b);
+  });
+  selTextColorSwatch(formTextColor || "#ffffff");
+}
+
+function selTextColorSwatch(color) {
+  if (!textColorSwatchesEl) return;
+  const target = (color || "#ffffff").toLowerCase();
+  toArr(textColorSwatchesEl.children).forEach((c, k) => {
+    const preset = TEXT_COLORS[k];
+    const match = preset && preset.color.toLowerCase() === target;
+    c.classList.toggle("sel", match);
+  });
+}
+
+function buildStrokeColorSwatches() {
+  if (!strokeColorSwatchesEl) return;
+  strokeColorSwatchesEl.innerHTML = "";
+  STROKE_COLORS.forEach((s) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "swatch" + (!s.color ? " no-color" : "");
+    if (s.color) b.style.backgroundColor = s.color;
+    b.title = s.name;
+    b.setAttribute("aria-label", "테두리색 " + s.name);
+    b.addEventListener("click", () => {
+      formTextStrokeColor = s.color;
+      if (fStrokeColorCustom && s.color) fStrokeColorCustom.value = s.color;
+      selStrokeColorSwatch(s.color);
+      updateThumb();
+    });
+    strokeColorSwatchesEl.appendChild(b);
+  });
+  selStrokeColorSwatch(formTextStrokeColor || "");
+}
+
+function selStrokeColorSwatch(color) {
+  if (!strokeColorSwatchesEl) return;
+  const target = (color || "").toLowerCase();
+  toArr(strokeColorSwatchesEl.children).forEach((c, k) => {
+    const preset = STROKE_COLORS[k];
+    const match = preset && (preset.color || "").toLowerCase() === target;
+    c.classList.toggle("sel", match);
+  });
+}
+
+function updateThumb() {
+  fThumb.style.backgroundImage = formArt;
+  fThumb.style.backgroundSize = "cover";
+  fThumb.style.backgroundPosition = "center";
+  fThumb.style.backgroundRepeat = "no-repeat";
+  if (fThumbText) {
+    const rawTitle = (fTitle.value || "").trim();
+    fThumbText.textContent = rawTitle ? rawTitle.replace(/\n/g, " ") : "제목 글자색 미리보기";
+    applyTextStyle(fThumbText, formTextColor, formTextStrokeColor);
+  }
+}
+
+function resetForm() {
+  adminForm.reset();
+  fEditId.value = "";
+  fEnd.value = toDTLocal(inDays(7, 23, 59).toISOString());
+  formArt = PRESETS[0].css;
+  formArtRatio = null;
+  formTextColor = "";
+  formTextStrokeColor = "";
+  if (fTextColorCustom) fTextColorCustom.value = "#ffffff";
+  if (fStrokeColorCustom) fStrokeColorCustom.value = "#000000";
+  selSwatch(0);
+  selTextColorSwatch("#ffffff");
+  selStrokeColorSwatch("");
+  updateThumb();
+  fSubmit.textContent = "추가";
+}
+
+// 첨부한 이미지를 자동으로 축소·압축한다. (<img>+canvas — 모든 브라우저에서 동작)
+//  - 긴 변 목표 1600px, 결과 용량이 목표보다 크면 품질·크기를 단계적으로 더 낮춤
+//  - 20초 안에 못 끝내면 실패 처리(멈춤 방지)
+function fileToArt(file) {
+  const TARGET_LONG = 1600;
+  const OVER = 900 * 1024 * 1.37;   // 데이터URI(base64) 목표 상한
+
+  return new Promise((resolve, reject) => {
+    const bail = setTimeout(() => reject(new Error("timeout")), 20000);
+    const fail = (e) => { clearTimeout(bail); reject(e || new Error("image")); };
+
+    const reader = new FileReader();
+    reader.onerror = () => fail(new Error("read"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => fail(new Error("decode"));
+      img.onload = () => {
+        try {
+          const ow = img.naturalWidth || img.width;
+          const oh = img.naturalHeight || img.height;
+          if (!ow || !oh) return fail(new Error("empty"));
+          const ratio = ow / oh;
+
+          const encode = (longEdge, q) => {
+            const s = Math.min(1, longEdge / Math.max(ow, oh));
+            const w = Math.max(1, Math.round(ow * s));
+            const h = Math.max(1, Math.round(oh * s));
+            const c = document.createElement("canvas");
+            c.width = w; c.height = h;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = "#0b0e14";      // 투명 영역이 흰색으로 채워지지 않도록
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            return c.toDataURL("image/jpeg", q);
+          };
+
+          let out = encode(TARGET_LONG, 0.82);
+          if (out.length > OVER) out = encode(TARGET_LONG, 0.70);
+          if (out.length > OVER) out = encode(1280, 0.68);
+          if (out.length > OVER) out = encode(1024, 0.62);
+
+          clearTimeout(bail);
+          resolve({ css: "url('" + out + "')", ratio: ratio });
+        } catch (e) { fail(e); }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderAdminList() {
+  adminListEl.innerHTML = "";
+  const h = document.createElement("h3");
+  h.textContent = "등록된 행사 " + rawEvents.length + "건";
+  adminListEl.appendChild(h);
+
+  rawEvents.forEach((ev) => {
+    const t = TIER[ev.tier] || TIER.normal;
+    const when = ev.eventStart ? fmtWhen(ev.eventStart) : (ev.note || "—");
+    const colorDot = ev.textColor
+      ? '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + esc(ev.textColor) + ';border:1px solid rgba(255,255,255,.4);margin-right:4px;vertical-align:middle" title="글자색: ' + esc(ev.textColor) + '"></span>'
+      : "";
+    const strokeDot = ev.textStrokeColor
+      ? '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + esc(ev.textStrokeColor) + ';border:1.5px solid #38bdf8;margin-right:4px;vertical-align:middle" title="테두리색: ' + esc(ev.textStrokeColor) + '"></span>'
+      : "";
+    const row = document.createElement("div");
+    row.className = "arow";
+    row.innerHTML =
+      '<span class="bar" style="background:' + t.color + '"></span>' +
+      '<span class="at"><b>' + esc(ev.title).replace(/\n/g, " ") + "</b><span>" +
+      colorDot + strokeDot + esc(t.label) + " · " + esc(when) + "</span></span>";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "수정";
+    edit.addEventListener("click", () => editRow(ev.id));
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "삭제";
+    del.addEventListener("click", () => {
+      if (del.dataset.armed === "1") { delRow(ev.id); return; }
+      del.dataset.armed = "1";
+      del.textContent = "한 번 더 눌러 삭제";
+      del.classList.add("danger");
+      clearTimeout(del._t);
+      del._t = setTimeout(() => {
+        del.dataset.armed = "";
+        del.textContent = "삭제";
+        del.classList.remove("danger");
+      }, 3000);
+    });
+    row.append(edit, del);
+    adminListEl.appendChild(row);
+  });
+}
+
+function editRow(id) {
+  const ev = rawEvents.find((x) => x.id === id);
+  if (!ev) return;
+  fEditId.value = ev.id;
+  fTitle.value = ev.title || "";
+  fCategory.value = ev.category || "";
+  fTier.value = ev.tier || "normal";
+  fPinned.checked = !!ev.pinned;
+  fStart.value = toDTLocal(ev.eventStart);
+  fEnd.value = toDTLocal(ev.endAt);
+  fNote.value = ev.note || "";
+  fSeconds.value = ev.seconds || "";
+  formArt = ev.art || PRESETS[0].css;
+  formArtRatio = ev.artRatio || null;
+  formTextColor = ev.textColor || "";
+  formTextStrokeColor = ev.textStrokeColor || "";
+  if (fTextColorCustom) fTextColorCustom.value = formTextColor || "#ffffff";
+  if (fStrokeColorCustom) fStrokeColorCustom.value = formTextStrokeColor || "#000000";
+  selSwatch(PRESETS.findIndex((p) => p.css === formArt));
+  selTextColorSwatch(formTextColor);
+  selStrokeColorSwatch(formTextStrokeColor);
+  updateThumb();
+  fSubmit.textContent = "수정 저장";
+  const body = adminEl.querySelector(".admin-body");
+  if (body) body.scrollTo({ top: 0, behavior: "smooth" });
+  try { fTitle.focus(); } catch (e) {}
+}
+
+function delRow(id) {
+  rawEvents = rawEvents.filter((x) => x.id !== id);
+  saveEvents();
+  if (fEditId.value === id) resetForm();
+  renderAdminList();
+  applyData();
+  showMsg("행사를 삭제했습니다.");
+}
+
+adminForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const title = fTitle.value.trim();
+  const endAt = fromDTLocal(fEnd.value);
+  if (!title) { fTitle.focus(); return; }
+  if (!endAt) { fEnd.focus(); return; }
+  const ev = {
+    id: fEditId.value || "e" + Date.now().toString(36),
+    title,
+    category: fCategory.value.trim(),
+    tier: fTier.value,
+    pinned: fPinned.checked,
+    eventStart: fromDTLocal(fStart.value),
+    endAt,
+    note: fNote.value.trim(),
+    seconds: fSeconds.value ? Math.min(60, Math.max(4, Number(fSeconds.value))) : null,
+    art: formArt,
+    artRatio: formArtRatio || null,
+    textColor: formTextColor || null,
+    textStrokeColor: formTextStrokeColor || null,
+  };
+  const at = rawEvents.findIndex((x) => x.id === ev.id);
+  const editing = at >= 0;
+  if (editing) rawEvents[at] = ev;
+  else rawEvents.push(ev);
+  saveEvents();
+  resetForm();
+  renderAdminList();
+  applyData();
+  showMsg(editing ? "행사를 수정했습니다." : "행사를 추가했습니다.");
+});
+
+fTitle.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    if (adminForm.requestSubmit) adminForm.requestSubmit();
+    else adminForm.dispatchEvent(new Event("submit", { cancelable: true }));
+  }
+});
+fTitle.addEventListener("input", updateThumb);
+
+fImage.addEventListener("change", async () => {
+  const f = fImage.files && fImage.files[0];
+  if (!f) return;
+  try {
+    const res = await fileToArt(f);
+    formArt = res.css;
+    formArtRatio = res.ratio;
+    selSwatch(-1);
+    updateThumb();
+    const kb = Math.round((res.css.length * 0.72) / 1024);
+    showMsg("이미지 적용됨 — 약 " + kb + "KB 로 자동 축소했습니다");
+  } catch (err) {
+    showMsg("이미지를 불러오지 못했습니다. 아이폰 HEIC 사진이면 JPG로 저장 후 다시 시도해 주세요.");
+    fImage.value = "";
+  }
+});
+
+if (fTextColorCustom) {
+  fTextColorCustom.addEventListener("input", (e) => {
+    formTextColor = e.target.value;
+    selTextColorSwatch(formTextColor);
+    updateThumb();
+  });
+}
+if (textColorResetBtn) {
+  textColorResetBtn.addEventListener("click", () => {
+    formTextColor = "";
+    if (fTextColorCustom) fTextColorCustom.value = "#ffffff";
+    selTextColorSwatch("#ffffff");
+    updateThumb();
+  });
+}
+if (fStrokeColorCustom) {
+  fStrokeColorCustom.addEventListener("input", (e) => {
+    formTextStrokeColor = e.target.value;
+    selStrokeColorSwatch(formTextStrokeColor);
+    updateThumb();
+  });
+}
+if (strokeColorResetBtn) {
+  strokeColorResetBtn.addEventListener("click", () => {
+    formTextStrokeColor = "";
+    if (fStrokeColorCustom) fStrokeColorCustom.value = "#000000";
+    selStrokeColorSwatch("");
+    updateThumb();
+  });
+}
+
+fCancel.addEventListener("click", resetForm);
+adminClose.addEventListener("click", () => setAdmin(false));
+adminBackdrop.addEventListener("click", () => setAdmin(false));
+if (adminBtn) adminBtn.addEventListener("click", () => setAdmin(!isAdminOpen()));
+document.getElementById("serverSave").addEventListener("click", () => {
+  setSync("서버에 저장 중…");
+  pushToServer();
+});
+const forceReloadBtn = document.getElementById("forceReloadAll");
+if (forceReloadBtn) {
+  forceReloadBtn.addEventListener("click", () => {
+    const ok = confirm(
+      "연결된 모든 장소(사이니지 화면)를 즉시 새로고침하시겠습니까?\n\n" +
+      "확인을 누르면 모든 기기가 다음 확인 주기(최대 30초 내)에 캐시를 비우고 전체화면 발표 모드로 다시 시작합니다."
+    );
+    if (!ok) return;
+
+    const now = Date.now();
+    settings.forceReloadAt = now;
+    // 관리자 자신은 이미 명령을 내렸으므로 로컬 타임스탬프를 갱신하여 중복 실행 방지
+    try { localStorage.setItem(FORCE_RELOAD_KEY, String(now)); } catch (e) {}
+    saveSettings();
+    pushToServer(true);
+
+    showMsg("모든 화면에 새로고침 및 발표 모드 전환 명령을 전송했습니다. (최대 30초 내 적용)");
+    setSync("모든 화면 새로고침 명령 전송됨 (발표 모드) · " + new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }));
+  });
+}
+document.getElementById("adminReset").addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  if (btn.dataset.armed !== "1") {
+    btn.dataset.armed = "1";
+    btn.textContent = "한 번 더 누르면 초기화됩니다";
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => {
+      btn.dataset.armed = "";
+      btn.textContent = "기본 예시로 초기화";
+    }, 3000);
+    return;
+  }
+  btn.dataset.armed = "";
+  btn.textContent = "기본 예시로 초기화";
+  rawEvents = EVENTS.map(seedToPlain);
+  settings = Object.assign({}, DEFAULT_SETTINGS);
+  saveEvents();
+  saveSettings();
+  applySettings();
+  fillSettingsForm();
+  resetForm();
+  renderAdminList();
+  applyData();
+  showMsg("기본 예시로 되돌렸습니다.");
+});
+
+/* ---------- 화면 설정(학교명·문구·비밀번호) ---------- */
+function fillSettingsForm() {
+  fSchool.value = settings.schoolName || "";
+  fTag.value = settings.tagline || "";
+  fEmpty.value = settings.emptyText || "";
+
+  fShowAir.checked = !!settings.showAir;
+  fAirRegion.value = settings.airRegion || "";
+  fAirLat.value = settings.airLat;
+  fAirLon.value = settings.airLon;
+  fShowMeal.checked = !!settings.showMeal;
+  fNeisKey.value = settings.neisKey || "";
+  if (settings.neisSchoolName) {
+    fSchoolPick.innerHTML = '<option value="' +
+      esc((settings.atptCode || "") + "|" + (settings.neisSchoolCode || "") + "|" + settings.neisSchoolName) +
+      '" selected>' + esc(settings.neisSchoolName) + " (현재 설정)</option>";
+  }
+}
+function initSettingsForm() {
+  fillSettingsForm();
+  fSchool.addEventListener("input", () => {
+    settings.schoolName = fSchool.value.trim();
+    saveSettings();
+    applySettings();
+  });
+  fTag.addEventListener("input", () => {
+    settings.tagline = fTag.value.trim();
+    saveSettings();
+    applySettings();
+  });
+  fEmpty.addEventListener("input", () => {
+    settings.emptyText = fEmpty.value.trim();
+    saveSettings();
+    applySettings();
+  });
+
+  /* ---- 외부 연동 ---- */
+  const save = () => saveSettings();
+
+  fShowAir.addEventListener("change", () => {
+    settings.showAir = fShowAir.checked;
+    save();
+    if (settings.showAir) refreshAir(true); else { airData = null; renderAir(); }
+  });
+  fAirRegion.addEventListener("input", () => { settings.airRegion = fAirRegion.value.trim(); save(); renderAir(); });
+  const setLatLon = () => {
+    const la = parseFloat(fAirLat.value);
+    const lo = parseFloat(fAirLon.value);
+    if (isNaN(la) || isNaN(lo)) { setAirMsg("위도·경도를 숫자로 입력해 주세요."); return; }
+    settings.airLat = la;
+    settings.airLon = lo;
+    save();
+    refreshAir(true);
+  };
+  fAirLat.addEventListener("change", setLatLon);
+  fAirLon.addEventListener("change", setLatLon);
+  document.getElementById("airHereBtn").addEventListener("click", () => {
+    if (!navigator.geolocation) { setAirMsg("이 브라우저는 위치를 알 수 없습니다."); return; }
+    setAirMsg("위치를 확인하는 중…");
+    navigator.geolocation.getCurrentPosition((pos) => {
+      fAirLat.value = pos.coords.latitude.toFixed(4);
+      fAirLon.value = pos.coords.longitude.toFixed(4);
+      setLatLon();
+    }, () => setAirMsg("위치 권한이 거부되었습니다. 위경도를 직접 입력해 주세요."));
+  });
+  document.getElementById("airTestBtn").addEventListener("click", () => { setAirMsg("조회 중…"); refreshAir(true); });
+
+  fShowMeal.addEventListener("change", () => {
+    settings.showMeal = fShowMeal.checked;
+    save();
+    if (settings.showMeal) refreshMeal(true); else { mealSlides = []; rebuildKeepPosition(); }
+  });
+  fNeisKey.addEventListener("change", () => { settings.neisKey = fNeisKey.value.trim(); save(); });
+  document.getElementById("schoolSearchBtn").addEventListener("click", () => searchSchool());
+  fSchoolQ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); searchSchool(); } });
+  fSchoolPick.addEventListener("change", () => {
+    const parts = (fSchoolPick.value || "").split("|");
+    if (parts.length < 3) return;
+    settings.atptCode = parts[0];
+    settings.neisSchoolCode = parts[1];
+    settings.neisSchoolName = parts[2];
+    save();
+    setMealMsg(settings.neisSchoolName + " 로 설정했습니다.");
+    refreshMeal(true);
+  });
+  document.getElementById("mealTestBtn").addEventListener("click", () => { setMealMsg("조회 중…"); refreshMeal(true); });
+}
+
+/* ---------- 조작 바인딩 ---------- */
+document.getElementById("prevBtn").addEventListener("click", () => { prev(); poke(); });
+document.getElementById("nextBtn").addEventListener("click", () => { next(); poke(); });
+
+playBtn.addEventListener("click", () => {
+  manualPaused = !manualPaused;
+  if (!manualPaused) slideStart = performance.now();
+  syncPlay();
+  poke();
+});
+displayBtn.addEventListener("click", () => { setDisplay(!displayMode); poke(); });
+fsBtn.addEventListener("click", () => { toggleFS(); poke(); });
+
+stage.addEventListener("pointerenter", (e) => {
+  if (e.pointerType === "mouse" && !displayMode && !isAdminOpen()) { hovering = true; syncPlay(); }
+});
+stage.addEventListener("pointerleave", (e) => {
+  if (e.pointerType === "mouse") { hovering = false; syncPlay(); }
+});
+document.addEventListener("visibilitychange", syncPlay);
+
+window.addEventListener("keydown", (e) => {
+  // 관리자 단축키 — 입력창에서도 동작
+  if (CONFIG.adminHotkey(e)) { e.preventDefault(); setAdmin(!isAdminOpen()); return; }
+
+  if (e.key === "Escape") {
+    if (isAdminOpen()) { setAdmin(false); return; }
+    if (displayMode) { setDisplay(false); return; }
+  }
+
+  // 입력 화면이 열려 있거나 폼/버튼에 포커스가 있으면 슬라이드 단축키 무시
+  const typing = e.target && e.target.closest && e.target.closest("input, textarea, select, button");
+  if (isAdminOpen() || typing) return;
+
+  if (e.key === "ArrowRight") { next(); poke(); }
+  else if (e.key === "ArrowLeft") { prev(); poke(); }
+  else if (e.key === " " || e.code === "Space") {
+    e.preventDefault();
+    manualPaused = !manualPaused;
+    if (!manualPaused) slideStart = performance.now();
+    syncPlay();
+    poke();
+  } else if (e.key === "f" || e.key === "F") { toggleFS(); }
+});
+
+// 터치 스와이프
+let tx = 0;
+slidesEl.addEventListener("touchstart", (e) => { tx = e.changedTouches[0].clientX; }, { passive: true });
+slidesEl.addEventListener("touchend", (e) => {
+  const dx = e.changedTouches[0].clientX - tx;
+  if (Math.abs(dx) > 45) { dx < 0 ? next() : prev(); poke(); }
+}, { passive: true });
+
+["mousemove", "pointerdown", "keydown", "touchstart"].forEach((ev) =>
+  window.addEventListener(ev, poke, { passive: true })
+);
+
+/* ---------- 하이브리드 앱 / 모바일 터치 안정화 ---------- */
+// 길게 눌러 나오는 컨텍스트 메뉴 억제 (입력 필드 제외)
+document.addEventListener("contextmenu", (e) => {
+  if (!(e.target.closest && e.target.closest("input, textarea"))) e.preventDefault();
+});
+// 더블탭 확대 방지 (입력 요소 제외)
+let _lastTouchEnd = 0;
+document.addEventListener("touchend", (e) => {
+  const now = Date.now();
+  if (now - _lastTouchEnd < 300 && !(e.target.closest && e.target.closest("input, textarea, select, button, a"))) {
+    e.preventDefault();
+  }
+  _lastTouchEnd = now;
+}, { passive: false });
+// WebView 안에서 링크가 새 창을 못 열 때 대비: 없음(현재 외부 링크 없음)
+
+/* ---------- 시계 ---------- */
+function tickClock() {
+  const d = new Date();
+  dateEl.textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})`;
+  if (!CONFIG.showClock) { clockEl.style.display = "none"; }
+  else { clockEl.textContent = d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }); }
+  checkScheduledReload();
+  if (_started) purgeExpired();
+}
+let _started = false;
+
+/* ---------- 시작 ---------- */
+buildSwatches();
+buildTextColorSwatches();
+buildStrokeColorSwatches();
+requestAnimationFrame(loop);
+tickClock();
+setInterval(tickClock, 15000);
+initScheduledReload();
+poke();
+
+// 구형 삼성 인터넷은 화면이 꺼지면 setInterval 이 멈추거나 몇 분씩 밀린다.
+// 화면이 다시 켜지거나 앱으로 돌아왔을 때 곧바로 확인해 놓친 시각을 따라잡는다.
+function wakeCheck() {
+  if (document.hidden) return;
+  checkScheduledReload();
+  if (CONFIG.autoReload && CONFIG.autoReload.pollServer !== false) checkServerUpdate();
+}
+document.addEventListener("visibilitychange", wakeCheck);
+window.addEventListener("pageshow", wakeCheck);
+window.addEventListener("focus", wakeCheck);
+window.addEventListener("online", wakeCheck);
+
+(async () => {
+  const gotServer = await loadFromServer();   // 실패해도 로컬 저장값으로 계속
+  applySettings();
+  initSettingsForm();
+  resetForm();
+  renderAdminList();
+  // 급식은 슬라이드 목록에 들어가므로 먼저 불러온 뒤 화면을 그린다
+  try { await fetchMeal(); } catch (e) { mealSlides = []; }
+  applyData();
+  _started = true;
+  purgeExpired();
+  refreshAir(false);
+
+  // 미세먼지 10분 · 급식 30분마다 갱신 (날짜가 바뀌면 급식도 새로)
+  setInterval(() => refreshAir(false), 10 * 60 * 1000);
+  setInterval(() => { if (settings.showMeal) refreshMeal(false); }, 30 * 60 * 1000);
+
+  // 서버 변경 감지 주기적 확인 (기본 30초)
+  if (CONFIG.autoReload && CONFIG.autoReload.pollServer !== false) {
+    const pollSec = Math.max(10, CONFIG.autoReload.pollIntervalSeconds || 30);
+    setInterval(checkServerUpdate, pollSec * 1000);
+  }
+
+  if (gotServer && !serverHadEvents && hadLocalEvents) {
+    // 서버에 아직 데이터가 없고 이 브라우저에 저장된 데이터가 있으면 → 그대로 서버에 올림
+    setSync("이 브라우저의 데이터를 서버에 저장하는 중…");
+    pushToServer();
+  } else if (serverOnline) {
+    setSync(serverHadEvents ? "서버 데이터로 동기화됨" : "서버 저장 준비됨");
+  } else {
+    setSync("오프라인 — 이 브라우저에만 저장됨");
+  }
+
+  let shouldDisplay = false;
+  try {
+    if (localStorage.getItem(DISPLAY_STORAGE_KEY) === "1") shouldDisplay = true;
+  } catch (e) {}
+  if (location.hash === "#display") shouldDisplay = true;
+
+  if (location.hash === "#admin") {
+    setAdmin(true);
+  } else if (shouldDisplay) {
+    setDisplay(true);
+  }
+})();
+
+window.addEventListener("hashchange", () => {
+  if (location.hash === "#admin") {
+    if (!isAdminOpen()) setAdmin(true);
+  } else if (location.hash === "#display") {
+    if (!displayMode) setDisplay(true);
+  }
+});
+</script>

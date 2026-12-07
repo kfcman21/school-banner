@@ -1,0 +1,6 @@
+{
+  "name": "school-banner",
+  "private": true,
+  "version": "1.0.0",
+  "description": "학교 행사 안내 전광판 (Vercel + Upstash Redis, 회원가입·로그인)"
+}

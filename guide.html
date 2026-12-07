@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>행사 안내 전광판 — 설치·사용 안내</title>
+<style>
+  :root { --ink: #1f2937; --dim: #4b5563; --line: #e5e7eb; --accent: #2563eb; --soft: #eff6ff; --warn: #b45309; --warnbg: #fffbeb; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; color: var(--ink); background: #fff; line-height: 1.7; font-size: 17px; word-break: keep-all; overflow-wrap: anywhere; }
+  header { background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #fff; padding: 2rem 1.1rem 1.6rem; }
+  header h1 { margin: 0 0 .4rem; font-size: 1.5rem; line-height: 1.35; }
+  header p { margin: 0; opacity: .9; font-size: .95rem; }
+  main { max-width: 760px; margin: 0 auto; padding: 1rem 1.1rem 3rem; }
+  nav.toc { background: var(--soft); border-radius: 12px; padding: .9rem 1rem; margin: 1rem 0 1.5rem; }
+  nav.toc b { display: block; margin-bottom: .3rem; }
+  nav.toc a { display: block; color: var(--accent); text-decoration: none; padding: .25rem 0; }
+  h2 { font-size: 1.25rem; margin: 2.2rem 0 .6rem; padding-top: .4rem; border-top: 2px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 .4rem; }
+  ol, ul { padding-left: 1.3rem; margin: .4rem 0; }
+  li { margin: .35rem 0; }
+  code, kbd { font-family: ui-monospace, Consolas, monospace; background: #f3f4f6; border: 1px solid var(--line); border-radius: 5px; padding: 0 .3em; font-size: .9em; }
+  kbd { background: #fff; box-shadow: 0 1px 0 #d1d5db; }
+  .tip { background: var(--soft); border-left: 4px solid var(--accent); border-radius: 8px; padding: .7rem .9rem; margin: .9rem 0; font-size: .95rem; }
+  .warn { background: var(--warnbg); border-left: 4px solid var(--warn); border-radius: 8px; padding: .7rem .9rem; margin: .9rem 0; font-size: .95rem; }
+  .step { display: inline-block; background: var(--accent); color: #fff; border-radius: 999px; padding: 0 .65em; font-size: .85rem; margin-right: .35em; }
+  table { width: 100%; border-collapse: collapse; font-size: .93rem; margin: .6rem 0; }
+  th, td { border: 1px solid var(--line); padding: .5rem .55rem; text-align: left; vertical-align: top; }
+  th { background: #f9fafb; white-space: nowrap; }
+  a { color: var(--accent); }
+  .btnlink { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; border-radius: 10px; padding: .7rem 1rem; margin: .3rem 0; font-weight: 600; }
+  footer { color: var(--dim); font-size: .85rem; border-top: 1px solid var(--line); margin-top: 2.5rem; padding-top: 1rem; }
+  @media (max-width: 420px) {
+    body { font-size: 16px; }
+    header h1 { font-size: 1.3rem; }
+    th { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>행사 안내 전광판<br>설치·사용 안내</h1>
+  <p>우리 학교 전용 전광판을 무료로 만들고, 회원가입·로그인 후 행사를 입력하는 방법</p>
+</header>
+<main>
+  <nav class="toc" aria-label="목차">
+    <b>목차</b>
+    <a href="#ready">0. 준비물</a>
+    <a href="#s1">1. 원본을 내 GitHub 로 복사</a>
+    <a href="#s2">2. Vercel 에 연결(배포)</a>
+    <a href="#s3">3. 저장소(Upstash Redis) 연결</a>
+    <a href="#s4">4. 첫 관리자 가입 · 가입 코드 정하기</a>
+    <a href="#edit">5. 게시판 내용 수정하기</a>
+    <a href="#signage">6. 사이니지(TV·모니터)에 띄우기</a>
+    <a href="#faq">7. 자주 묻는 질문 · 주의사항</a>
+  </nav>
+
+  <div class="tip">학교마다 <b>자기 GitHub 저장소 + 자기 Vercel 사이트 + 자기 저장소(Redis)</b>를 따로 씁니다. 그래서 다른 학교와 행사 내용·회원이 섞이지 않습니다. 모두 무료 요금제로 충분합니다.</div>
+
+  <h2 id="ready">0. 준비물</h2>
+  <ul>
+    <li><b>GitHub 계정</b> — <a href="https://github.com/signup" target="_blank" rel="noopener">github.com/signup</a> 에서 이메일로 가입</li>
+    <li><b>Vercel 계정</b> — <a href="https://vercel.com/signup" target="_blank" rel="noopener">vercel.com/signup</a> 에서 <b>Hobby(무료)</b> 선택 → <b>Continue with GitHub</b> 로 가입하면 두 계정이 바로 연결됩니다.</li>
+    <li>PC 브라우저(크롬·엣지 권장). 휴대폰으로도 되지만 처음 설치는 PC 가 편합니다.</li>
+  </ul>
+
+  <h2 id="s1"><span class="step">1</span>원본을 내 GitHub 로 복사</h2>
+  <ol>
+    <li>원본 저장소를 엽니다: <a href="https://github.com/kfcman21/school-banner" target="_blank" rel="noopener">github.com/kfcman21/school-banner</a></li>
+    <li>오른쪽 위 초록색 <b>Use this template</b> → <b>Create a new repository</b> 를 누릅니다.</li>
+    <li><b>Repository name</b> 에 영문 이름을 적습니다. 예: <code>woori-banner</code> (이 이름이 사이트 주소가 됩니다)</li>
+    <li><b>Public</b> 또는 <b>Private</b> 아무거나 괜찮습니다. <b>Create repository</b> 를 누릅니다.</li>
+  </ol>
+  <div class="tip">이제 내 계정에 <code>woori-banner</code> 저장소가 생겼습니다. 원본과는 연결이 끊어진 <b>내 것</b>이라 마음대로 고쳐도 원본에 영향이 없습니다.</div>
+
+  <h2 id="s2"><span class="step">2</span>Vercel 에 연결(배포)</h2>
+  <ol>
+    <li><a href="https://vercel.com/new" target="_blank" rel="noopener">vercel.com/new</a> 를 엽니다.</li>
+    <li><b>Import Git Repository</b> 목록에서 방금 만든 <code>woori-banner</code> 옆 <b>Import</b> 를 누릅니다.<br>
+      <small>목록에 없으면 <b>Adjust GitHub App Permissions</b> 를 눌러 그 저장소 접근을 허용합니다.</small></li>
+    <li><b>Framework Preset</b> 은 <b>Other</b> 그대로, 다른 칸은 건드리지 않고 <b>Deploy</b> 를 누릅니다.</li>
+    <li>1분쯤 뒤 축하 화면이 나오면 완료입니다. 주소는 보통 <code>https://woori-banner.vercel.app</code> 입니다.</li>
+  </ol>
+  <div class="warn">이 상태로 사이트는 열리지만 <b>아직 저장소가 없어</b> 로그인·저장이 안 됩니다. 꼭 3단계를 이어서 하세요.</div>
+
+  <h2 id="s3"><span class="step">3</span>저장소(Upstash Redis) 연결</h2>
+  <ol>
+    <li>Vercel 에서 내 프로젝트(<code>woori-banner</code>)를 열고 위쪽 <b>Storage</b> 탭을 누릅니다.</li>
+    <li><b>Create Database</b> (또는 <b>Browse Marketplace</b>) → <b>Upstash</b> 의 <b>Upstash for Redis</b> 를 고릅니다.</li>
+    <li>약관 동의 후 <b>Primary Region</b> 은 가까운 곳(예: <b>Tokyo</b> 또는 <b>Seoul</b>), 요금제는 <b>Free</b> 를 고르고 만듭니다.</li>
+    <li>이름을 정한 뒤 <b>Connect Project</b> 에서 내 프로젝트를 고르고, 환경(Environments)은 모두 체크한 채 연결합니다.<br>
+      <small>연결되면 <code>KV_REST_API_URL</code>, <code>KV_REST_API_TOKEN</code> 같은 값이 자동으로 들어갑니다. 직접 입력할 것은 없습니다.</small></li>
+    <li><b>Deployments</b> 탭 → 맨 위 배포의 <b>⋯</b> → <b>Redeploy</b> 를 한 번 눌러 새 설정을 반영합니다.</li>
+  </ol>
+  <h3>(선택) 첫 관리자 가입 보호</h3>
+  <p>주소를 아는 누군가가 먼저 가입해 관리자가 되는 것을 막으려면, <b>Settings → Environment Variables</b> 에 <code>SIGNUP_CODE</code> 이름으로 우리 학교만 아는 코드를 넣고 다시 Redeploy 하세요. 그러면 첫 가입에도 이 코드가 필요합니다. 설정하지 않았다면 <b>배포 직후 바로 4단계</b>로 관리자 가입을 마치세요.</p>
+
+  <h2 id="s4"><span class="step">4</span>첫 관리자 가입 · 가입 코드 정하기</h2>
+  <ol>
+    <li>내 사이트(<code>https://woori-banner.vercel.app</code>)를 엽니다.</li>
+    <li>키보드에서 <kbd>Alt</kbd> + <kbd>A</kbd> (맥은 <kbd>Option</kbd> + <kbd>A</kbd>)를 누릅니다. 오른쪽에 <b>로그인 / 회원가입</b> 화면이 나옵니다.<br>
+      <small>키보드가 없는 태블릿·휴대폰은 주소 끝에 <code>#admin</code> 을 붙여 엽니다. 예: <code>woori-banner.vercel.app/#admin</code></small></li>
+    <li><b>회원가입</b> 탭에서 이름·아이디·비밀번호를 입력하고 <b>가입하고 시작하기</b> 를 누릅니다. <b>처음 가입한 사람이 관리자</b>가 됩니다.</li>
+    <li>입력 화면 맨 위 <b>회원 관리(관리자)</b> 에서 <b>학교 가입 코드</b>를 정하고 <b>가입 코드 저장</b> 을 누릅니다.</li>
+    <li>함께 입력할 선생님께 사이트 주소와 가입 코드를 알려 주세요. 그분들은 회원가입 탭에서 코드를 넣어 가입합니다(편집자 권한).</li>
+  </ol>
+  <table>
+    <tr><th>권한</th><th>할 수 있는 일</th></tr>
+    <tr><td>관리자</td><td>행사 입력·수정·삭제, 화면 설정, 가입 코드 정하기, 회원 삭제·권한 바꾸기</td></tr>
+    <tr><td>편집자</td><td>행사 입력·수정·삭제, 화면 설정, 내 비밀번호 바꾸기</td></tr>
+    <tr><td>로그인 안 함</td><td>전광판 보기만 가능(사이니지 화면)</td></tr>
+  </table>
+  <div class="tip">더 이상 새 가입을 받지 않으려면 <b>새 가입 막기</b> 를 누르세요. 퇴직·전보한 선생님 계정은 회원 목록에서 <b>삭제</b> 합니다.</div>
+
+  <h2 id="edit"><span class="step">5</span>게시판 내용 수정하기</h2>
+  <p>모든 수정은 <kbd>Alt</kbd> + <kbd>A</kbd> → 로그인 후 오른쪽 입력 화면에서 합니다. 입력하면 서버에 자동 저장되고, 켜져 있는 다른 전광판 화면에도 30초 안팎으로 반영됩니다.</p>
+
+  <h3>① 학교 이름과 상단 문구</h3>
+  <ul>
+    <li><b>학교(기관) 이름</b>, <b>안내 문구</b>: 화면 왼쪽 위에 표시됩니다. 입력하는 즉시 바뀝니다.</li>
+    <li><b>행사가 없을 때 문구</b>: 게시할 행사가 하나도 없을 때 가운데 표시됩니다.</li>
+  </ul>
+
+  <h3>② 새 행사 추가</h3>
+  <ol>
+    <li><b>제목</b>(필수): 줄바꿈은 <kbd>Enter</kbd>, 바로 저장은 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>.</li>
+    <li><b>카테고리</b>(예: 학사, 안전, 축제)와 <b>중요도</b>(긴급·중요·일반)를 고릅니다.</li>
+    <li><b>행사 일시</b>를 넣으면 D-day 가 자동 계산됩니다. 날짜 대신 글을 보이려면 <b>일시 대신 표시할 문구</b>에 적습니다(예: 상시 접수).</li>
+    <li><b>게시 종료</b>(필수): 이 시각이 지나면 행사가 자동으로 사라집니다.</li>
+    <li><b>표시 시간(초)</b>, <b>맨 앞에 고정</b>은 필요할 때만.</li>
+    <li><b>배경 이미지</b>를 올리거나 색상 견본을 고르고, <b>글자색·테두리색</b>을 정합니다.</li>
+    <li><b>추가</b> 버튼을 누르면 끝입니다.</li>
+  </ol>
+
+  <h3>③ 이미 있는 행사 수정·삭제</h3>
+  <ul>
+    <li>아래 <b>등록된 행사</b> 목록에서 <b>수정</b> → 위 입력칸에 내용이 채워지면 고친 뒤 저장 버튼을 누릅니다.</li>
+    <li><b>삭제</b>는 실수를 막기 위해 <b>두 번</b> 눌러야 지워집니다.</li>
+    <li><b>기본 예시로 초기화</b>는 모든 행사를 처음 예시로 되돌리니 조심하세요.</li>
+  </ul>
+
+  <h3>④ 급식·미세먼지</h3>
+  <ul>
+    <li><b>학교 검색</b>에 학교 이름을 넣고 <b>학교 찾기</b> → 목록에서 우리 학교를 고르면 오늘의 급식 슬라이드가 나옵니다(나이스 공개 API).</li>
+    <li>미세먼지는 <b>현재 위치로</b> 를 누르거나 위도·경도를 직접 넣습니다.</li>
+  </ul>
+
+  <h3>⑤ 화면 문구·디자인 자체를 바꾸고 싶을 때(선택)</h3>
+  <p>GitHub 의 내 저장소에서 <code>index.html</code> → 연필(✏️) 아이콘으로 고치고 <b>Commit changes</b> 를 누르면 Vercel 이 1분 안에 자동으로 다시 배포합니다.</p>
+
+  <h2 id="signage"><span class="step">6</span>사이니지(TV·모니터)에 띄우기</h2>
+  <ul>
+    <li>복도 TV·모니터 PC 에서 사이트를 열고 <b>발표 모드</b> 또는 <b>전체화면</b> 버튼을 누릅니다. 주소 끝에 <code>#display</code> 를 붙이면 처음부터 발표 모드로 열립니다.</li>
+    <li>사이니지 PC 에서는 <b>로그인하지 않아도</b> 됩니다(보기 전용).</li>
+    <li>매일 오전 8시·9시·낮 12시에 자동 새로고침되고, 내용이 바뀌면 스스로 반영합니다.</li>
+    <li>여러 화면을 한꺼번에 새로 고치려면 입력 화면의 <b>연결된 모든 화면 강제 새로고침</b> 을 누릅니다.</li>
+  </ul>
+
+  <h2 id="faq">7. 자주 묻는 질문 · 주의사항</h2>
+  <h3>로그인 화면에 "저장소가 연결되지 않았습니다" 가 나와요</h3>
+  <p>3단계(Upstash Redis 연결)와 마지막 <b>Redeploy</b> 를 했는지 확인하세요.</p>
+  <h3>비밀번호를 잊었어요</h3>
+  <p>관리자에게 내 계정 삭제를 부탁한 뒤 가입 코드로 다시 가입하세요. 관리자 본인이 잊었다면 다른 관리자가 처리하거나, Upstash 콘솔(Vercel → Storage → Open in Upstash)의 Data Browser 에서 <code>banner:users</code> 의 해당 아이디를 지운 뒤 다시 가입합니다(회원이 0명이면 다음 가입자가 관리자).</p>
+  <h3>무료로 계속 쓸 수 있나요?</h3>
+  <p>Vercel Hobby 와 Upstash Free 요금제 한도 안에서 무료입니다. 이미지는 자동으로 줄여 저장하고, 쓰지 않는 이미지는 자동으로 정리합니다. 화면이 아주 많거나 이미지가 매우 많으면 한도를 확인하세요.</p>
+  <h3>개인정보·초상권</h3>
+  <div class="warn">전광판 주소는 누구나 볼 수 있는 공개 페이지입니다. <b>학생 얼굴이 나온 사진, 이름·연락처</b> 등 개인정보는 올리지 마세요. 필요하면 얼굴을 가린 사진을 쓰고, AI 로 만든 그림은 "이미지는 예시" 라고 밝혀 주세요.</div>
+  <h3>원본이 업데이트되면?</h3>
+  <p>템플릿으로 만든 저장소는 원본과 자동으로 이어지지 않습니다. 새 기능이 필요하면 원본 저장소의 바뀐 파일(<code>index.html</code>, <code>api/</code> 폴더)을 내 저장소에 같은 이름으로 덮어 올리면 됩니다. 행사 내용과 회원은 Redis 에 있으므로 사라지지 않습니다.</p>
+
+  <p style="margin-top:2rem"><a class="btnlink" href="/">← 전광판으로 돌아가기</a></p>
+  <footer>원본: <a href="https://github.com/kfcman21/school-banner" target="_blank" rel="noopener">github.com/kfcman21/school-banner</a> · 서울문백초 박찬규</footer>
+</main>
+</body>
+</html>
