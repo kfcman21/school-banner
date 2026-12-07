@@ -12,7 +12,7 @@
 
 1. **원본 복사**: 이 페이지 오른쪽 위 **Use this template → Create a new repository** → 이름(예: `woori-banner`) → Create repository
 2. **Vercel 배포**: [vercel.com/new](https://vercel.com/new) (GitHub 로 가입, Hobby 무료) → 내 저장소 **Import** → Framework Preset **Other** → **Deploy**
-3. **저장소 연결**: Vercel 프로젝트 → **Storage** → **Create Database** → **Upstash for Redis** (Free) → 내 프로젝트에 **Connect** → **Deployments → ⋯ → Redeploy**
+3. **저장소 연결**: Vercel 프로젝트 → **Storage** → **Create Database** → **Upstash for Redis** (Free) → 내 프로젝트에 **Connect** (Custom Environment Variable Prefix 칸에 `KV`) → **Deployments → ⋯ → Redeploy**
    - 선택: **Settings → Environment Variables** 에 `SIGNUP_CODE` 를 넣으면 첫 관리자 가입에도 코드가 필요합니다.
 4. **첫 관리자 가입**: 내 사이트에서 **Alt+A → 회원가입** → 입력 화면의 **회원 관리**에서 **학교 가입 코드** 저장 → 다른 선생님께 주소와 코드 안내
 

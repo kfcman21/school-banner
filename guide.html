@@ -86,11 +86,12 @@
 
   <h2 id="s3"><span class="step">3</span>저장소(Upstash Redis) 연결</h2>
   <ol>
-    <li>Vercel 에서 내 프로젝트(<code>woori-banner</code>)를 열고 위쪽 <b>Storage</b> 탭을 누릅니다.</li>
+    <li>Vercel 에서 내 프로젝트(<code>woori-banner</code>)를 열고 <b>Storage</b> 메뉴를 누릅니다.<br>
+      <small>이미 만들어 둔 Upstash 데이터베이스가 목록에 있으면 옆의 <b>Connect</b> 를 눌러 그대로 써도 됩니다(아래 4번으로).</small></li>
     <li><b>Create Database</b> (또는 <b>Browse Marketplace</b>) → <b>Upstash</b> 의 <b>Upstash for Redis</b> 를 고릅니다.</li>
     <li>약관 동의 후 <b>Primary Region</b> 은 가까운 곳(예: <b>Tokyo</b> 또는 <b>Seoul</b>), 요금제는 <b>Free</b> 를 고르고 만듭니다.</li>
-    <li>이름을 정한 뒤 <b>Connect Project</b> 에서 내 프로젝트를 고르고, 환경(Environments)은 모두 체크한 채 연결합니다.<br>
-      <small>연결되면 <code>KV_REST_API_URL</code>, <code>KV_REST_API_TOKEN</code> 같은 값이 자동으로 들어갑니다. 직접 입력할 것은 없습니다.</small></li>
+    <li>데이터베이스가 만들어지면 <b>Connect Project</b> 창에서 내 프로젝트를 고릅니다. <b>Custom Environment Variable Prefix</b> 칸에는 <code>KV</code> 라고 적고(다른 글자여도 됩니다) <b>Connect Project</b> 를 누릅니다.<br>
+      <small>연결되면 <code>KV_REST_API_URL</code>, <code>KV_REST_API_TOKEN</code> 같은 값이 자동으로 들어갑니다. 비밀 값을 직접 복사해 넣을 필요는 없습니다.</small></li>
     <li><b>Deployments</b> 탭 → 맨 위 배포의 <b>⋯</b> → <b>Redeploy</b> 를 한 번 눌러 새 설정을 반영합니다.</li>
   </ol>
   <h3>(선택) 첫 관리자 가입 보호</h3>
